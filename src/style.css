@@ -1,0 +1,115 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  background: #101923;
+  font-family: 'Inter', sans-serif;
+  color: white;
+}
+
+canvas {
+  display: block;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.brand {
+  position: absolute;
+  top: 28px;
+  left: 36px;
+  font-family: 'Cinzel', serif;
+  font-size: 30px;
+  letter-spacing: 7px;
+  color: #f0d5a0;
+  text-shadow: 0 0 20px #d9a85b44;
+}
+
+.location {
+  position: absolute;
+  top: 76px;
+  left: 39px;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: #c3cbd4;
+}
+
+.mission {
+  position: absolute;
+  top: 125px;
+  left: 36px;
+  padding: 16px 20px;
+  border-left: 2px solid #c4a66b;
+  background: linear-gradient(90deg, #14202bce, #14202b00);
+  font-size: 14px;
+}
+
+.mission-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #c4a66b;
+  margin-bottom: 8px;
+}
+
+.controls {
+  position: absolute;
+  bottom: 30px;
+  left: 36px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #c5d0d9;
+}
+
+.controls span {
+  display: inline-block;
+  padding: 8px 10px;
+  margin-right: 8px;
+  border: 1px solid #ffffff44;
+  background: #182532aa;
+  border-radius: 4px;
+  color: #f0d5a0;
+}
+
+#loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #101923;
+  z-index: 5;
+  font-family: 'Cinzel', serif;
+  letter-spacing: 5px;
+  color: #e7c88e;
+  font-size: 16px;
+  transition: opacity 1s;
+}
+
+#loading.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#status {
+  position: absolute;
+  bottom: 30px;
+  right: 36px;
+  color: #f0d5a0;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
