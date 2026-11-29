@@ -161,7 +161,7 @@ This structure reflects the files referenced by the current project code; your l
 
 ```bash
 # Clone the repository
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/Archit-1344/Axiom_Web.git
 cd AXIOM
 
 # Install dependencies
