@@ -1270,3 +1270,154 @@ window.addEventListener('resize', () => {
 
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+
+/* =====================================
+   SHENLONG PEAK - VILLAGE MODEL SYSTEM
+===================================== */
+
+const villageAssetLoader = new GLTFLoader();
+
+const villageModels = {};
+
+const villageModelFiles = {
+  house: 'House_4x5.gltf',
+  gate: 'ToriGate.gltf',
+  roadCorner: 'Road_Corner_Open.gltf',
+  roadCross: 'Road_Cross.gltf',
+  roadEnd: 'Road_End_S.gltf',
+  fence: 'Fence_Wood.gltf',
+  marketStall: 'MarketStall_Table_Flat.gltf',
+  plumTree: 'Tree_RedPlum.gltf',
+  barrel: 'Barrel.gltf',
+  basket: 'Basket_L.gltf',
+  pot: 'CeremicPot.gltf',
+  crate: 'WoodenCrate_L.gltf',
+  box: 'WoodenBox.gltf'
+};
+
+function loadVillageModel(name, file) {
+  return new Promise((resolve, reject) => {
+    villageAssetLoader.load(
+      `/models/village/${file}`,
+      (gltf) => {
+        villageModels[name] = gltf.scene;
+        console.log(`Village asset loaded: ${name}`);
+        resolve(gltf.scene);
+      },
+      undefined,
+      (error) => {
+        console.error(`Failed to load ${name}:`, error);
+        reject(error);
+      }
+    );
+  });
+}
+
+async function loadVillageAssets() {
+  const results = await Promise.allSettled(
+    Object.entries(villageModelFiles).map(([name, file]) =>
+      loadVillageModel(name, file)
+    )
+  );
+
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      console.warn(
+        `Asset unavailable: ${Object.keys(villageModelFiles)[index]}`
+      );
+    }
+  });
+
+  console.log('Village asset loading finished.');
+}
+
+function placeVillageModel(name, x, y, z, scale = 1, rotation = 0) {
+  const original = villageModels[name];
+
+  if (!original) {
+    console.warn(`Model not available: ${name}`);
+    return null;
+  }
+
+  const model = original.clone();
+
+  model.position.set(x, y, z);
+  model.scale.setScalar(scale);
+  model.rotation.y = rotation;
+
+  model.traverse((object) => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+
+  village.add(model);
+
+  return model;
+}
+
+loadVillageAssets().then(() => {
+  buildShenlongVillage();
+});
+
+
+/* =====================================
+   SHENLONG PEAK - MAIN VILLAGE LAYOUT
+===================================== */
+
+function buildShenlongVillage() {
+
+  // VILLAGE ENTRANCE
+  placeVillageModel('gate', 0, 0, 0, 1.5);
+
+  // CENTRAL ROAD
+  for (let z = -8; z >= -48; z -= 10) {
+    placeVillageModel('roadEnd', 0, 0.02, z, 1.5);
+  }
+
+  // CENTRAL SQUARE
+  placeVillageModel('roadCross', 0, 0.03, -25, 1.5);
+
+  // MARKETPLACE
+  placeVillageModel('marketStall', 15, 0, -24, 1.3);
+  placeVillageModel('marketStall', 23, 0, -24, 1.3, Math.PI);
+  placeVillageModel('barrel', 13, 0, -19, 1);
+  placeVillageModel('basket', 18, 0, -19, 1);
+  placeVillageModel('pot', 24, 0, -19, 1);
+
+  // RESIDENTIAL DISTRICT
+  placeVillageModel('house', -22, 0, -20, 1);
+  placeVillageModel('house', -38, 0, -30, 1, Math.PI / 2);
+  placeVillageModel('house', -22, 0, -42, 1, Math.PI);
+
+  // ELDER'S RESIDENCE
+  placeVillageModel('house', 28, 0, -52, 1.3);
+
+  // HEALER'S RESIDENCE
+  placeVillageModel('house', -28, 0, -55, 0.9);
+
+  // TRAINING AREA
+  placeVillageModel('barrel', -5, 0, -55, 1);
+  placeVillageModel('crate', 5, 0, -55, 1);
+
+  // SHRINE APPROACH
+  placeVillageModel('roadCorner', 0, 0.03, -65, 1.5);
+  placeVillageModel('gate', 0, 0, -82, 1.2);
+
+  // TREES
+  placeVillageModel('plumTree', -45, 0, -15, 1.5);
+  placeVillageModel('plumTree', 43, 0, -18, 1.5);
+  placeVillageModel('plumTree', -45, 0, -48, 1.5);
+  placeVillageModel('plumTree', 42, 0, -52, 1.5);
+
+  // FENCES
+  placeVillageModel('fence', -32, 0, -17, 1);
+  placeVillageModel('fence', -32, 0, -25, 1);
+  placeVillageModel('fence', 35, 0, -42, 1);
+  placeVillageModel('fence', 35, 0, -50, 1);
+
+  console.log('Shenlong Peak layout created!');
+}
+
