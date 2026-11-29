@@ -1,7 +1,7 @@
-
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
+import { createDominoProtocol } from './domino.js';
 
 // ============================
 // AXIOM - SHENLONG PEAK
@@ -771,6 +771,7 @@ function advanceForestReportDialogue() {
 
     mission2Active = false;
     mission2Completed = true;
+    domino.resetCorruption();
 
     playerXP += 100;
     updateCombatHUD();
@@ -1433,8 +1434,61 @@ function showCombatMessage(message, duration = 2) {
 
 // Player sword attack.
 
+// ============================
+// DOMINO PROTOCOL (DRAGON RESONANCE) INTEGRATION
+// Logic lives in ./domino.js; this is the glue to the existing combat state.
+// ============================
+
+// The original test Imp is stored in loose variables. This adapter makes it
+// look like a mission enemy so resonance can treat both the same way.
+const impEnemy = {
+  name: 'FOREST IMP',
+  model: imp,
+  maxHealth: impMaxHealth,
+  get health() { return impHealth; },
+  set health(value) { impHealth = value; },
+  get defeated() { return impDefeated; }
+};
+
+// Applies damage through the game's existing HUD + defeat handling.
+// Returns true when this damage killed the enemy.
+function dealDominoDamage(enemy, amount) {
+  if (!enemy || enemy.defeated) return false;
+
+  enemy.health = Math.max(0, enemy.health - amount);
+
+  if (enemy === impEnemy) {
+    updateCombatHUD();
+    if (enemy.health <= 0) defeatImp();
+  } else {
+    updateMissionEnemyHUD();
+    if (enemy.health <= 0) defeatMissionEnemy(enemy);
+  }
+
+  return enemy.health <= 0;
+}
+
+const domino = createDominoProtocol({
+  scene,
+  root: document.getElementById('game'),
+  getPlayer: () => player,
+  getEnemies: () => [impEnemy, ...mission2Enemies],
+  dealDamage: dealDominoDamage,
+  addXP: (amount) => {
+    playerXP += amount;
+    updateCombatHUD();
+  }
+});
+
+const SWORD_DAMAGE = 25;
+
 function performAttack() {
-  if (attackCooldown > 0 || dialogueOpen || playerHealth <= 0) return;
+  if (
+    attackCooldown > 0 ||
+    dialogueOpen ||
+    playerHealth <= 0 ||
+    playerRecovering
+  ) return;
 
   attackCooldown = 0.65;
 
@@ -1444,52 +1498,37 @@ function performAttack() {
     Math.cos(player.rotation.y)
   );
 
-  // Original test Imp.
-  if (!impDefeated) {
-    const toImp = new THREE.Vector3()
-      .subVectors(imp.position, player.position);
+  const candidates = [];
+  if (!impDefeated) candidates.push(impEnemy);
+  if (mission2Active) candidates.push(...mission2Enemies);
 
-    const distance = toImp.length();
+  // Same hit test as before (range 4, in front of the player),
+  // but the nearest valid enemy is struck.
+  let target = null;
+  let targetDistance = Infinity;
+  const toEnemy = new THREE.Vector3();
 
-    toImp.y = 0;
-    toImp.normalize();
+  for (const enemy of candidates) {
+    if (enemy.defeated) continue;
 
-    if (distance <= 4 && forward.dot(toImp) > 0.15) {
-      impHealth = Math.max(0, impHealth - 25);
-      updateCombatHUD();
+    toEnemy.subVectors(enemy.model.position, player.position);
+    toEnemy.y = 0;
 
-      if (impHealth <= 0) {
-        defeatImp();
+    const distance = toEnemy.length();
+
+    if (distance <= 4 && distance < targetDistance) {
+      toEnemy.normalize();
+
+      if (forward.dot(toEnemy) > 0.15) {
+        target = enemy;
+        targetDistance = distance;
       }
     }
   }
 
-  // Mission enemies.
-  if (!mission2Active) return;
-
-  for (const enemy of mission2Enemies) {
-    if (enemy.defeated) continue;
-
-    const toEnemy = new THREE.Vector3()
-      .subVectors(enemy.model.position, player.position);
-
-    const distance = toEnemy.length();
-
-    toEnemy.y = 0;
-    toEnemy.normalize();
-
-    if (distance <= 4 && forward.dot(toEnemy) > 0.15) {
-      enemy.health = Math.max(0, enemy.health - 25);
-
-      updateMissionEnemyHUD();
-
-      if (enemy.health <= 0) {
-        defeatMissionEnemy(enemy);
-      }
-
-      // One enemy per sword attack.
-      break;
-    }
+  // Only a successful hit triggers resonance. A miss does nothing.
+  if (target) {
+    domino.resolveHit(target, SWORD_DAMAGE);
   }
 }
 
@@ -1511,6 +1550,9 @@ function defeatImp() {
 
 
 function spawnForestMissionEnemies() {
+  // Fresh enemies: reset corruption and any stale resonance state.
+  domino.resetForMission();
+
   // Remove any previous mission enemies.
   mission2Enemies.forEach(enemy => scene.remove(enemy.model));
   mission2Enemies = [];
@@ -1607,6 +1649,9 @@ function updateMissionEnemies(delta) {
       enemy.attackCooldown - delta
     );
 
+    // Staggered by a chain reaction: no movement or attacks.
+    if (domino.isStaggered(enemy)) return;
+
     const direction = new THREE.Vector3()
       .subVectors(player.position, enemy.model.position);
 
@@ -1620,7 +1665,7 @@ function updateMissionEnemies(delta) {
 
         enemy.model.position.addScaledVector(
           direction,
-          enemy.speed * delta
+          enemy.speed * domino.getEnemySpeedMultiplier() * delta
         );
 
         enemy.model.rotation.y = Math.atan2(
@@ -1637,13 +1682,13 @@ function updateMissionEnemies(delta) {
 
         playerHealth = Math.max(
           0,
-          playerHealth - enemy.damage
+          playerHealth - Math.round(enemy.damage * domino.getEnemyDamageMultiplier())
         );
 
         updateCombatHUD();
 
         showCombatMessage(
-          `-${enemy.damage} VITALITY`,
+          `-${Math.round(enemy.damage * domino.getEnemyDamageMultiplier())} VITALITY`,
           0.8
         );
 
@@ -1673,6 +1718,9 @@ function updateCombat(delta) {
 
   if (impDefeated || playerHealth <= 0) return;
 
+  // Staggered by a chain reaction: no movement or attacks.
+  if (domino.isStaggered(impEnemy)) return;
+
   const direction = new THREE.Vector3()
     .subVectors(player.position, imp.position);
 
@@ -1694,7 +1742,7 @@ function updateCombat(delta) {
 
       imp.position.addScaledVector(
         direction,
-        impSpeed * delta
+        impSpeed * domino.getEnemySpeedMultiplier() * delta
       );
 
       imp.rotation.y = Math.atan2(
@@ -1710,11 +1758,12 @@ function updateCombat(delta) {
     ) {
       enemyAttackCooldown = 1.4;
 
-      playerHealth = Math.max(0, playerHealth - 10);
+      const impDamage = Math.round(10 * domino.getEnemyDamageMultiplier());
+      playerHealth = Math.max(0, playerHealth - impDamage);
 
       updateCombatHUD();
 
-      showCombatMessage('-10 VITALITY', 0.8);
+      showCombatMessage(`-${impDamage} VITALITY`, 0.8);
 
       if (playerHealth <= 0) {
         showCombatMessage('YOU HAVE FALLEN', 5);
@@ -2067,6 +2116,9 @@ function teleportToHealer() {
 
   updateCombatHUD();
 
+  // Clear stagger/effects and let the healer cleanse some corruption.
+  domino.onPlayerRecovered();
+
   console.log('Player teleported to healer.');
 }
 
@@ -2219,6 +2271,7 @@ if (!playerRecovering) {
 }
 
 updatePlayerRecovery(delta);
+domino.update(delta);
 updateCamera(delta);
 
 renderer.render(scene, camera);
