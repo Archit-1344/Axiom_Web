@@ -2,7 +2,11 @@
 
 > A browser-based, third-person fantasy adventure prototype. Explore Shenlong Peak, train, take on missions, and uncover the mysteries surrounding the Church of AXIOM.
 
----
+## 🎮 Play AXIOM
+
+**Play the live prototype:** https://axiom-code-red5.vercel.app
+
+> Best experienced on desktop.
 
 ## 🐉 Path A: The Domino Protocol — Dragon Resonance
 
