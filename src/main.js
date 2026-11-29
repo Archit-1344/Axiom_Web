@@ -9,13 +9,13 @@ import './style.css';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9c8);
-scene.fog = new THREE.Fog(0x9bb9c8, 35, 180);
+scene.fog = new THREE.Fog(0x9bb9c8, 60, 260);
 
 const camera = new THREE.PerspectiveCamera(
   65,
   window.innerWidth / window.innerHeight,
   0.1,
-  300
+  400
 );
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -46,7 +46,7 @@ scene.add(sunlight);
 // TERRAIN
 // ============================
 
-const groundGeometry = new THREE.PlaneGeometry(200, 200, 80, 80);
+const groundGeometry = new THREE.PlaneGeometry(360, 360, 100, 100);
 groundGeometry.rotateX(-Math.PI / 2);
 
 const groundMaterial = new THREE.MeshStandardMaterial({
@@ -58,9 +58,9 @@ const ground = new THREE.Mesh(groundGeometry, groundMaterial);
 ground.receiveShadow = true;
 scene.add(ground);
 
-// A path through the mountain
+// Main village road
 const path = new THREE.Mesh(
-  new THREE.PlaneGeometry(7, 100),
+  new THREE.PlaneGeometry(12, 180),
   new THREE.MeshStandardMaterial({
     color: 0x9b8767,
     roughness: 1
@@ -68,14 +68,14 @@ const path = new THREE.Mesh(
 );
 
 path.rotation.x = -Math.PI / 2;
-path.position.set(0, 0.03, -20);
+path.position.set(0, 0.03, -70);
 scene.add(path);
 
 // ============================
 // MOUNTAIN SCENERY
 // ============================
 
-function createMountain(x, z, height, width, color) {
+function s(x, z, height, width, color) {
   const geometry = new THREE.ConeGeometry(width, height, 7, 3);
   const material = new THREE.MeshStandardMaterial({
     color,
@@ -90,99 +90,53 @@ function createMountain(x, z, height, width, color) {
   scene.add(mountain);
 }
 
-createMountain(-35, -55, 55, 27, 0x596b79);
-createMountain(35, -60, 65, 30, 0x657987);
-createMountain(-65, -40, 45, 24, 0x788b96);
-createMountain(65, -45, 50, 25, 0x526575);
-createMountain(0, -85, 85, 40, 0x43566a);
-createMountain(-20, -100, 65, 32, 0x667c8b);
-createMountain(45, -100, 75, 35, 0x536b7d);
+function createMountain(x, z, height, width, color) {
+  const geometry = new THREE.ConeGeometry(width, height, 7, 3);
 
-// ============================
-// TREES
-// ============================
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    flatShading: true,
+    roughness: 1
+  });
 
-function createTree(x, z, scale = 1) {
-  const tree = new THREE.Group();
+  const mountain = new THREE.Mesh(geometry, material);
 
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2, 0.35, 2.5, 6),
-    new THREE.MeshStandardMaterial({ color: 0x594536 })
-  );
+  mountain.position.set(x, height / 2 - 2, z);
+  mountain.rotation.y = Math.random() * Math.PI;
+  mountain.castShadow = true;
+  mountain.receiveShadow = true;
 
-  trunk.position.y = 1.25;
-
-  const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(1.6, 4, 7),
-    new THREE.MeshStandardMaterial({
-      color: 0x294f40,
-      flatShading: true
-    })
-  );
-
-  leaves.position.y = 3.2;
-
-  const upperLeaves = new THREE.Mesh(
-    new THREE.ConeGeometry(1.1, 3, 7),
-    new THREE.MeshStandardMaterial({
-      color: 0x396550,
-      flatShading: true
-    })
-  );
-
-  upperLeaves.position.y = 4.4;
-
-  tree.add(trunk, leaves, upperLeaves);
-  tree.scale.setScalar(scale);
-  tree.position.set(x, 0, z);
-  tree.rotation.y = Math.random() * Math.PI;
-
-  scene.add(tree);
+  scene.add(mountain);
 }
 
-// Tree clusters
-for (let i = 0; i < 100; i++) {
-  const x = (Math.random() - 0.5) * 110;
-  const z = -10 - Math.random() * 90;
 
-  // Leave the central path relatively open
-  if (Math.abs(x) < 6 && z > -55) continue;
+createMountain(-110, -55, 55, 27, 0x596b79);
+createMountain(110, -60, 65, 30, 0x657987);
+createMountain(-125, -100, 45, 24, 0x788b96);
+createMountain(125, -105, 50, 25, 0x526575);
+createMountain(0, -190, 85, 40, 0x43566a);
+createMountain(-75, -180, 65, 32, 0x667c8b);
+createMountain(75, -180, 75, 35, 0x536b7d);
 
-  createTree(x, z, 0.7 + Math.random() * 1.2);
-}
-
-// ============================
-// ROCKS
-// ============================
-
-for (let i = 0; i < 45; i++) {
-  const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(1 + Math.random() * 1.5, 0),
-    new THREE.MeshStandardMaterial({
-      color: 0x64717a,
-      flatShading: true
-    })
-  );
-
-  rock.position.set(
-    (Math.random() - 0.5) * 100,
-    0.3,
-    -10 - Math.random() * 90
-  );
-
-  rock.scale.y = 0.6 + Math.random();
-  rock.rotation.set(Math.random(), Math.random(), Math.random());
-  scene.add(rock);
-}
 
 // ============================
-// SHENLONG PEAK - VILLAGE HUB
+// VILLAGE GROUPS
 // ============================
 
+// Old procedural village: hidden after the new village loads.
 const village = new THREE.Group();
+village.name = 'OldPrimitiveVillage';
 scene.add(village);
 
-// Shared building materials
+// New asset-based village.
+const villageModelsGroup = new THREE.Group();
+villageModelsGroup.name = 'ShenlongPeakModels';
+scene.add(villageModelsGroup);
+
+// ============================
+// SHARED MATERIALS
+// ============================
+
 const woodMaterial = new THREE.MeshStandardMaterial({
   color: 0x60432f,
   roughness: 1
@@ -215,21 +169,22 @@ const warmLightMaterial = new THREE.MeshStandardMaterial({
   emissiveIntensity: 2
 });
 
-// Create a low-poly mountain house
+// ============================
+// OLD PROCEDURAL VILLAGE
+// These functions are retained but
+// their group will be hidden.
+// ============================
+
 function createHouse(x, z, scale = 1) {
   const house = new THREE.Group();
 
-  // Main walls
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(6, 3.5, 5),
     wallMaterial
   );
   body.position.y = 1.75;
-  body.castShadow = true;
-  body.receiveShadow = true;
   house.add(body);
 
-  // Wooden foundation
   const foundation = new THREE.Mesh(
     new THREE.BoxGeometry(6.3, 0.35, 5.3),
     darkWoodMaterial
@@ -237,14 +192,12 @@ function createHouse(x, z, scale = 1) {
   foundation.position.y = 0.2;
   house.add(foundation);
 
-  // Roof - two sloping panels
   const leftRoof = new THREE.Mesh(
     new THREE.BoxGeometry(3.8, 0.3, 6),
     roofMaterial
   );
   leftRoof.position.set(-1.55, 3.85, 0);
   leftRoof.rotation.z = 0.48;
-  leftRoof.castShadow = true;
   house.add(leftRoof);
 
   const rightRoof = new THREE.Mesh(
@@ -253,10 +206,8 @@ function createHouse(x, z, scale = 1) {
   );
   rightRoof.position.set(1.55, 3.85, 0);
   rightRoof.rotation.z = -0.48;
-  rightRoof.castShadow = true;
   house.add(rightRoof);
 
-  // Front door
   const door = new THREE.Mesh(
     new THREE.BoxGeometry(1.25, 2.2, 0.15),
     darkWoodMaterial
@@ -264,58 +215,12 @@ function createHouse(x, z, scale = 1) {
   door.position.set(0, 1.1, 2.56);
   house.add(door);
 
-  // Door frame
-  const doorFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.55, 0.18, 0.2),
-    woodMaterial
-  );
-  doorFrame.position.set(0, 2.25, 2.62);
-  house.add(doorFrame);
-
-  // Front windows
-  for (const windowX of [-2, 2]) {
-    const windowMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.9, 0.15),
-      warmLightMaterial
-    );
-    windowMesh.position.set(windowX, 2, 2.56);
-    house.add(windowMesh);
-
-    const windowFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 1.1, 0.2),
-      woodMaterial
-    );
-    windowFrame.position.set(windowX, 2, 2.48);
-    house.add(windowFrame);
-
-    // Re-add glowing window on top of frame
-    windowMesh.position.z = 2.60;
-  }
-
-  // Side support beams
-  for (const beamX of [-2.8, 2.8]) {
-    const beam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 3.5, 0.2),
-      woodMaterial
-    );
-    beam.position.set(beamX, 1.75, 2.58);
-    house.add(beam);
-  }
-
   house.position.set(x, 0, z);
   house.scale.setScalar(scale);
-
-  house.traverse((object) => {
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-    }
-  });
 
   village.add(house);
 }
 
-// Create a traditional lantern
 function createLantern(x, z) {
   const lantern = new THREE.Group();
 
@@ -333,23 +238,10 @@ function createLantern(x, z) {
   lightBox.position.y = 3.15;
   lantern.add(lightBox);
 
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(0.58, 0.35, 4),
-    darkWoodMaterial
-  );
-  roof.position.y = 3.75;
-  roof.rotation.y = Math.PI / 4;
-  lantern.add(roof);
-
-  const light = new THREE.PointLight(0xffa34d, 2, 9);
-  light.position.y = 3.1;
-  lantern.add(light);
-
   lantern.position.set(x, 0, z);
   village.add(lantern);
 }
 
-// Create wooden fence sections
 function createFence(x, z, length, rotation = 0) {
   const fence = new THREE.Group();
 
@@ -362,138 +254,70 @@ function createFence(x, z, length, rotation = 0) {
     fence.add(rail);
   }
 
-  const postCount = Math.max(2, Math.floor(length / 2));
-
-  for (let i = 0; i <= postCount; i++) {
-    const post = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 1.8, 0.22),
-      darkWoodMaterial
-    );
-    post.position.set(
-      -length / 2 + (length / postCount) * i,
-      0.9,
-      0
-    );
-    fence.add(post);
-  }
-
   fence.position.set(x, 0, z);
   fence.rotation.y = rotation;
   village.add(fence);
 }
 
-// ============================
-// VILLAGE HOUSES
-// ============================
+function createSign(x, z, label) {
+  const sign = new THREE.Group();
 
-// Left side of the main path
-createHouse(-11, -17, 1);
-createHouse(-12, -34, 0.9);
-createHouse(-21, -25, 0.85);
-
-// Right side of the main path
-createHouse(11, -17, 1);
-createHouse(12, -34, 0.9);
-createHouse(21, -25, 0.85);
-
-// ============================
-// VILLAGE ENTRANCE GATE
-// ============================
-
-const gate = new THREE.Group();
-
-// Left and right pillars
-for (const x of [-5.5, 5.5]) {
-  const pillar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.8, 4.5, 0.8),
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 1.1, 0.18),
     darkWoodMaterial
   );
-  pillar.position.set(x, 2.25, 0);
-  pillar.castShadow = true;
-  gate.add(pillar);
+  board.position.y = 1.8;
+  sign.add(board);
 
-  const stoneBase = new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 0.5, 1.2),
-    stoneMaterial
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#e2c99c';
+  context.font = 'bold 42px Georgia';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(label.toUpperCase(), 256, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+
+  const lettering = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.9, 0.72),
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true
+    })
   );
-  stoneBase.position.set(x, 0.25, 0);
-  gate.add(stoneBase);
+
+  lettering.position.set(0, 1.8, 0.105);
+  sign.add(lettering);
+
+  sign.position.set(x, 0, z);
+  village.add(sign);
 }
 
-// Top crossbeam
-const gateBeam = new THREE.Mesh(
-  new THREE.BoxGeometry(12, 0.65, 0.9),
-  woodMaterial
-);
-gateBeam.position.y = 4.3;
-gate.add(gateBeam);
-
-// Gate sign
-const gateSign = new THREE.Mesh(
-  new THREE.BoxGeometry(4.5, 1.1, 0.25),
-  darkWoodMaterial
-);
-gateSign.position.set(0, 4.25, 0.55);
-gate.add(gateSign);
-
-// Decorative roof above entrance
-const gateRoof = new THREE.Mesh(
-  new THREE.ConeGeometry(7, 1.8, 4),
-  roofMaterial
-);
-gateRoof.position.y = 5.35;
-gateRoof.rotation.y = Math.PI / 4;
-gate.add(gateRoof);
-
-gate.position.set(0, 0, -8);
-village.add(gate);
-
-// ============================
-// VILLAGE LANTERNS
-// ============================
-
-createLantern(-5, -15);
-createLantern(5, -15);
-createLantern(-5, -29);
-createLantern(5, -29);
-
-// ============================
-// VILLAGE FENCES
-// ============================
-
-createFence(-15, -10, 9);
-createFence(15, -10, 9);
-createFence(-15, -40, 9);
-createFence(15, -40, 9);
-
-// ============================
-// STONE DECORATIONS
-// ============================
-
-for (let i = 0; i < 18; i++) {
-  const stone = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.35 + Math.random() * 0.3, 0),
-    stoneMaterial
+function createPlatform(x, z, radius, color = 0x796b58) {
+  const platform = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 0.3, 12),
+    new THREE.MeshStandardMaterial({
+      color,
+      roughness: 1,
+      flatShading: true
+    })
   );
 
-  stone.position.set(
-    (Math.random() - 0.5) * 12,
-    0.15,
-    -12 - Math.random() * 27
-  );
-
-  stone.rotation.set(Math.random(), Math.random(), Math.random());
-  village.add(stone);
+  platform.position.set(x, 0.08, z);
+  village.add(platform);
 }
 
 // ============================
-// FIRST NPC - VILLAGE GUIDE
+// VILLAGE GUIDE NPC
 // ============================
 
 const guide = new THREE.Group();
 scene.add(guide);
 
-// NPC materials
 const guideRobe = new THREE.MeshStandardMaterial({
   color: 0x344b48,
   roughness: 1
@@ -514,7 +338,6 @@ const guideHair = new THREE.MeshStandardMaterial({
   roughness: 1
 });
 
-// Body
 const guideBody = new THREE.Mesh(
   new THREE.CylinderGeometry(0.42, 0.58, 1.6, 7),
   guideRobe
@@ -522,7 +345,6 @@ const guideBody = new THREE.Mesh(
 guideBody.position.y = 1.45;
 guide.add(guideBody);
 
-// Head
 const guideHead = new THREE.Mesh(
   new THREE.SphereGeometry(0.38, 8, 8),
   guideSkin
@@ -530,7 +352,6 @@ const guideHead = new THREE.Mesh(
 guideHead.position.y = 2.55;
 guide.add(guideHead);
 
-// Hair
 const guideHairMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.4, 8, 6),
   guideHair
@@ -539,7 +360,6 @@ guideHairMesh.scale.set(1, 0.55, 1);
 guideHairMesh.position.y = 2.78;
 guide.add(guideHairMesh);
 
-// Belt
 const guideBelt = new THREE.Mesh(
   new THREE.TorusGeometry(0.43, 0.09, 5, 8),
   guideCloth
@@ -548,7 +368,6 @@ guideBelt.rotation.x = Math.PI / 2;
 guideBelt.position.y = 1.15;
 guide.add(guideBelt);
 
-// Arms
 for (const side of [-1, 1]) {
   const arm = new THREE.Mesh(
     new THREE.CylinderGeometry(0.13, 0.16, 1.15, 6),
@@ -560,7 +379,6 @@ for (const side of [-1, 1]) {
   guide.add(arm);
 }
 
-// Legs
 for (const side of [-1, 1]) {
   const leg = new THREE.Mesh(
     new THREE.BoxGeometry(0.28, 0.75, 0.3),
@@ -571,7 +389,6 @@ for (const side of [-1, 1]) {
   guide.add(leg);
 }
 
-// Position the guide inside the village entrance
 guide.position.set(0, 0, -16);
 
 guide.traverse((object) => {
@@ -644,13 +461,11 @@ interactionStyle.textContent = `
 
 document.head.appendChild(interactionStyle);
 
-// Create interaction prompt
 const interactionPrompt = document.createElement('div');
 interactionPrompt.id = 'interactionPrompt';
 interactionPrompt.textContent = 'E  —  TALK';
 document.getElementById('game').appendChild(interactionPrompt);
 
-// Create dialogue box
 const dialogueBox = document.createElement('div');
 dialogueBox.id = 'dialogueBox';
 
@@ -661,6 +476,112 @@ dialogueBox.innerHTML = `
 `;
 
 document.getElementById('game').appendChild(dialogueBox);
+
+
+const combatStyle = document.createElement('style');
+
+combatStyle.textContent = `
+  #combatHUD {
+    display: none;
+    position: absolute;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 280px;
+    text-align: center;
+    color: #f1dfbd;
+    font-family: Inter, sans-serif;
+    z-index: 15;
+  }
+
+  #enemyName {
+    font-size: 13px;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+
+  #enemyHealthBackground, #playerHealthBackground {
+    height: 9px;
+    background: rgba(0,0,0,0.7);
+    border: 1px solid #927c5c;
+    overflow: hidden;
+  }
+
+  #enemyHealthFill {
+    width: 100%;
+    height: 100%;
+    background: #a83b35;
+    transition: width 0.15s;
+  }
+
+  #playerCombatHUD {
+    position: absolute;
+    bottom: 30px;
+    left: 30px;
+    color: #f1dfbd;
+    font-family: Inter, sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    z-index: 15;
+  }
+
+  #playerHealthBackground {
+    width: 190px;
+    margin-top: 8px;
+  }
+
+  #playerHealthFill {
+    width: 100%;
+    height: 100%;
+    background: #579b64;
+    transition: width 0.15s;
+  }
+
+  #combatMessage {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #e8c68b;
+    font-family: Georgia, serif;
+    font-size: 25px;
+    text-align: center;
+    text-shadow: 0 2px 8px black;
+    display: none;
+    z-index: 25;
+  }
+`;
+
+document.head.appendChild(combatStyle);
+
+const combatHUD = document.createElement('div');
+combatHUD.id = 'combatHUD';
+combatHUD.innerHTML = `
+  <div id="enemyName">FOREST IMP</div>
+  <div id="enemyHealthBackground">
+    <div id="enemyHealthFill"></div>
+  </div>
+`;
+
+const playerCombatHUD = document.createElement('div');
+playerCombatHUD.id = 'playerCombatHUD';
+playerCombatHUD.innerHTML = `
+  <div>VITALITY</div>
+  <div id="playerHealthBackground">
+    <div id="playerHealthFill"></div>
+  </div>
+  <div id="xpDisplay" style="margin-top:8px">XP: 0</div>
+`;
+
+const combatMessage = document.createElement('div');
+combatMessage.id = 'combatMessage';
+
+document.getElementById('game').append(
+  combatHUD,
+  playerCombatHUD,
+  combatMessage
+);
+
 
 // ============================
 // NPC DIALOGUE
@@ -678,10 +599,15 @@ let dialogueIndex = 0;
 let dialogueOpen = false;
 let nearGuide = false;
 
-// Mission system
 let missionActive = false;
 let missionExplored = false;
 let missionCompleted = false;
+
+let mission2Active = false;
+let mission2Completed = false;
+let mission2Enemies = [];
+
+let dialogueMode = 'intro';
 
 const missionObjective = document.querySelector(
   '#hud .mission div:last-child'
@@ -690,14 +616,15 @@ const missionObjective = document.querySelector(
 function startGuideDialogue() {
   dialogueIndex = 0;
   dialogueOpen = true;
+  dialogueMode = 'intro';
 
   interactionPrompt.style.display = 'none';
   dialogueBox.style.display = 'block';
 
+  document.getElementById('dialogueName').textContent = 'VILLAGE GUIDE';
   document.getElementById('dialogueText').textContent =
     guideDialogue[dialogueIndex];
 }
-
 
 function advanceGuideDialogue() {
   dialogueIndex++;
@@ -706,12 +633,13 @@ function advanceGuideDialogue() {
     dialogueOpen = false;
     dialogueBox.style.display = 'none';
 
-    // Start the first mission after the introduction
     if (!missionActive && !missionCompleted) {
       missionActive = true;
 
-      missionObjective.textContent =
-        'Explore the village and report back to the guide.';
+      if (missionObjective) {
+        missionObjective.textContent =
+          'Explore the village and report back to the guide.';
+      }
     }
 
     return;
@@ -721,7 +649,6 @@ function advanceGuideDialogue() {
     guideDialogue[dialogueIndex];
 }
 
-// Dialogue after returning from exploration
 const reportDialogue = [
   "Back already? I hope you took the time to look around.",
   "Good. Shenlong Peak will be your home for now. Learn its paths, its people, and its dangers.",
@@ -732,14 +659,13 @@ let reportIndex = 0;
 
 function startReportDialogue() {
   dialogueOpen = true;
+  dialogueMode = 'report';
   reportIndex = 0;
 
   interactionPrompt.style.display = 'none';
   dialogueBox.style.display = 'block';
 
-  document.getElementById('dialogueName').textContent =
-    'VILLAGE GUIDE';
-
+  document.getElementById('dialogueName').textContent = 'VILLAGE GUIDE';
   document.getElementById('dialogueText').textContent =
     reportDialogue[reportIndex];
 }
@@ -754,8 +680,9 @@ function advanceReportDialogue() {
     missionActive = false;
     missionCompleted = true;
 
-    missionObjective.textContent =
-      'A New Beginning — COMPLETED';
+    if (missionObjective) {
+      missionObjective.textContent = 'A New Beginning — COMPLETED';
+    }
 
     return;
   }
@@ -764,280 +691,102 @@ function advanceReportDialogue() {
     reportDialogue[reportIndex];
 }
 
-// Check distance between player and guide
-function updateGuideInteraction() {
-  const distance = player.position.distanceTo(guide.position);
 
-  // Player must leave the guide's area to count as exploration
-  if (missionActive && distance > 12) {
-    missionExplored = true;
-  }
+const forestMissionDialogue = [
+  "There is something troubling the forest beyond the shrine.",
+  "Several Forest Imps have been spotted near the mountain trail. They have begun attacking travellers.",
+  "I need you to clear the area. Be careful — something stronger appears to be leading them.",
+  "Defeat every creature you find and return to me. May the Dragon Emperor guide your steps."
+];
 
-  nearGuide = distance < 4;
+const forestReportDialogue = [
+  "You returned. And the forest is quiet again...",
+  "You faced those creatures and survived. That is no small achievement for someone who has only just arrived.",
+  "Take this as a reward for your courage. Your training in Shenlong Peak has truly begun."
+];
 
-  if (nearGuide && !dialogueOpen) {
-    if (missionActive && missionExplored) {
-      interactionPrompt.textContent = 'E  —  REPORT BACK';
-    } else {
-      interactionPrompt.textContent = 'E  —  TALK';
-    }
+let forestDialogueIndex = 0;
+let forestReportIndex = 0;
 
-    interactionPrompt.style.display = 'block';
-  } else {
-    interactionPrompt.style.display = 'none';
-  }
+function startForestMissionDialogue() {
+  dialogueMode = 'mission2';
+  forestDialogueIndex = 0;
+  dialogueOpen = true;
+
+  interactionPrompt.style.display = 'none';
+  dialogueBox.style.display = 'block';
+
+  document.getElementById('dialogueName').textContent = 'VILLAGE GUIDE';
+  document.getElementById('dialogueText').textContent =
+    forestMissionDialogue[forestDialogueIndex];
 }
 
-// E key interaction
-window.addEventListener('keydown', (event) => {
-  if (event.code !== 'KeyE' || event.repeat) return;
+function advanceForestMissionDialogue() {
+  forestDialogueIndex++;
 
-  if (dialogueOpen) {
-    if (missionActive && missionExplored) {
-      advanceReportDialogue();
-    } else {
-      advanceGuideDialogue();
+  if (forestDialogueIndex >= forestMissionDialogue.length) {
+    dialogueOpen = false;
+    dialogueBox.style.display = 'none';
+
+    mission2Active = true;
+
+    // Restore vitality before the new mission.
+    playerHealth = playerMaxHealth;
+    updateCombatHUD();
+
+    spawnForestMissionEnemies();
+
+    if (missionObjective) {
+      missionObjective.textContent =
+        'Clear the forest: defeat 3 Forest Imps and the Alpha Imp.';
     }
 
+    showCombatMessage('MISSION STARTED: FOREST CLEARING', 3);
     return;
   }
 
-  if (nearGuide) {
-    if (missionActive && missionExplored) {
-      startReportDialogue();
-    } else if (!missionCompleted && !missionActive) {
-      startGuideDialogue();
+  document.getElementById('dialogueText').textContent =
+    forestMissionDialogue[forestDialogueIndex];
+}
+
+function startForestReportDialogue() {
+  dialogueMode = 'mission2report';
+  forestReportIndex = 0;
+  dialogueOpen = true;
+
+  interactionPrompt.style.display = 'none';
+  dialogueBox.style.display = 'block';
+
+  document.getElementById('dialogueName').textContent = 'VILLAGE GUIDE';
+  document.getElementById('dialogueText').textContent =
+    forestReportDialogue[forestReportIndex];
+}
+
+function advanceForestReportDialogue() {
+  forestReportIndex++;
+
+  if (forestReportIndex >= forestReportDialogue.length) {
+    dialogueOpen = false;
+    dialogueBox.style.display = 'none';
+
+    mission2Active = false;
+    mission2Completed = true;
+
+    playerXP += 100;
+    updateCombatHUD();
+
+    if (missionObjective) {
+      missionObjective.textContent =
+        'Forest Clearing — COMPLETED';
     }
-  }
-});
 
-
-// ============================
-// VILLAGE POINTS OF INTEREST
-// ============================
-
-// Helper: create a wooden signboard
-function createSign(x, z, label) {
-  const sign = new THREE.Group();
-
-  const board = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 1.1, 0.18),
-    darkWoodMaterial
-  );
-  board.position.y = 1.8;
-  sign.add(board);
-
-  for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 2.2, 0.16),
-      woodMaterial
-    );
-    post.position.set(side * 1.25, 1.1, 0);
-    sign.add(post);
+    showCombatMessage('MISSION COMPLETE  +100 BONUS XP', 4);
+    return;
   }
 
-  // Sign lettering
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-
-  const context = canvas.getContext('2d');
-  context.fillStyle = '#e2c99c';
-  context.font = 'bold 42px Georgia';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(label.toUpperCase(), 256, 64);
-
-  const texture = new THREE.CanvasTexture(canvas);
-
-  const lettering = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.9, 0.72),
-    new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true
-    })
-  );
-
-  lettering.position.set(0, 1.8, 0.105);
-  sign.add(lettering);
-
-  sign.position.set(x, 0, z);
-  village.add(sign);
+  document.getElementById('dialogueText').textContent =
+    forestReportDialogue[forestReportIndex];
 }
-
-// Helper: create a circular wooden platform
-function createPlatform(x, z, radius, color = 0x796b58) {
-  const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, 0.3, 12),
-    new THREE.MeshStandardMaterial({
-      color,
-      roughness: 1,
-      flatShading: true
-    })
-  );
-
-  platform.position.set(x, 0.08, z);
-  platform.receiveShadow = true;
-  village.add(platform);
-}
-
-// ============================
-// 1. TRAINING GROUND
-// ============================
-
-createPlatform(0, -45, 9, 0x75644e);
-
-// Wooden practice posts
-for (const x of [-5, 0, 5]) {
-  const post = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.22, 3.5, 6),
-    darkWoodMaterial
-  );
-
-  post.position.set(x, 1.9, -45);
-  post.castShadow = true;
-  village.add(post);
-
-  const crossbar = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 0.18, 0.18),
-    woodMaterial
-  );
-
-  crossbar.position.set(x, 2.5, -45);
-  village.add(crossbar);
-}
-
-// Training dummies
-for (const x of [-3, 3]) {
-  const dummy = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.45, 1.5, 6),
-    guideCloth
-  );
-  body.position.y = 1.6;
-  dummy.add(body);
-
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 7, 7),
-    woodMaterial
-  );
-  head.position.y = 2.6;
-  dummy.add(head);
-
-  const arms = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 0.18, 0.18),
-    woodMaterial
-  );
-  arms.position.y = 1.9;
-  dummy.add(arms);
-
-  dummy.position.set(x, 0, -49);
-  village.add(dummy);
-}
-
-createSign(0, -34, 'Training Ground');
-
-// ============================
-// 2. HEALER'S HUT
-// ============================
-
-createHouse(-25, -39, 0.8);
-createSign(-25, -32, 'Healer');
-
-// Herb plants outside the hut
-const herbMaterial = new THREE.MeshStandardMaterial({
-  color: 0x567d45,
-  roughness: 1
-});
-
-for (let i = 0; i < 9; i++) {
-  const herb = new THREE.Group();
-
-  for (let j = 0; j < 3; j++) {
-    const leaf = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 1, 5),
-      herbMaterial
-    );
-
-    leaf.position.y = 0.5;
-    leaf.rotation.z = (j - 1) * 0.5;
-    herb.add(leaf);
-  }
-
-  herb.position.set(
-    -29 + Math.random() * 8,
-    0,
-    -35 + Math.random() * 5
-  );
-
-  village.add(herb);
-}
-
-// ============================
-// 3. ELDER'S RESIDENCE
-// ============================
-
-createHouse(25, -39, 1.15);
-createSign(25, -30, 'Elder');
-
-// Stone steps
-for (let i = 0; i < 3; i++) {
-  const step = new THREE.Mesh(
-    new THREE.BoxGeometry(4, 0.2, 1),
-    stoneMaterial
-  );
-
-  step.position.set(25, 0.1 + i * 0.12, -32 + i * 0.8);
-  village.add(step);
-}
-
-// ============================
-// 4. OLD SHRINE
-// ============================
-
-createPlatform(0, -68, 6, 0x555b55);
-
-// Shrine pillars
-for (const x of [-3, 3]) {
-  const pillar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.25, 0.3, 4, 7),
-    darkWoodMaterial
-  );
-
-  pillar.position.set(x, 2, -68);
-  village.add(pillar);
-}
-
-// Shrine crossbeam
-const shrineBeam = new THREE.Mesh(
-  new THREE.BoxGeometry(8, 0.5, 0.6),
-  woodMaterial
-);
-shrineBeam.position.set(0, 4, -68);
-village.add(shrineBeam);
-
-// Shrine roof
-const shrineRoof = new THREE.Mesh(
-  new THREE.ConeGeometry(5, 1.5, 4),
-  roofMaterial
-);
-shrineRoof.position.set(0, 4.9, -68);
-shrineRoof.rotation.y = Math.PI / 4;
-village.add(shrineRoof);
-
-// Shrine altar
-const altar = new THREE.Mesh(
-  new THREE.BoxGeometry(2.5, 1.3, 1.5),
-  stoneMaterial
-);
-altar.position.set(0, 0.75, -71);
-village.add(altar);
-
-// Shrine lanterns
-createLantern(-4, -73);
-createLantern(4, -73);
-
 
 // ============================
 // PLAYER
@@ -1059,6 +808,7 @@ loader.load(
     character = gltf.scene;
 
     character.scale.setScalar(1);
+
     character.traverse((object) => {
       if (object.isMesh) {
         object.castShadow = true;
@@ -1103,7 +853,6 @@ loader.load(
   }
 );
 
-
 // ============================
 // MOVEMENT
 // ============================
@@ -1121,7 +870,6 @@ window.addEventListener('keyup', (event) => {
 const movementSpeed = 8;
 let isMoving = false;
 
-// Camera controls
 let cameraYaw = 0;
 let cameraPitch = 0.08;
 
@@ -1129,7 +877,6 @@ let rightMouseDown = false;
 let lastMouseX = 0;
 let lastMouseY = 0;
 
-// Right mouse button to rotate camera
 renderer.domElement.addEventListener('contextmenu', (event) => {
   event.preventDefault();
 });
@@ -1171,7 +918,6 @@ const cameraDistance = 6.5;
 const cameraShoulderOffset = 0.75;
 
 function updateCamera(delta = 1) {
-  // Direction vectors based on camera rotation
   const right = new THREE.Vector3(
     Math.cos(cameraYaw),
     0,
@@ -1182,7 +928,6 @@ function updateCamera(delta = 1) {
   target.y += 1.8;
   target.addScaledVector(right, 0.25);
 
-  // Position camera behind and over the right shoulder
   const desiredPosition = player.position.clone();
 
   desiredPosition.x += Math.sin(cameraYaw) * cameraDistance;
@@ -1192,7 +937,6 @@ function updateCamera(delta = 1) {
 
   desiredPosition.y += 2.2 + Math.sin(cameraPitch) * cameraDistance;
 
-  // Smooth camera movement
   const smoothness = 1 - Math.exp(-8 * delta);
   camera.position.lerp(desiredPosition, smoothness);
 
@@ -1200,84 +944,94 @@ function updateCamera(delta = 1) {
 }
 
 // ============================
-// GAME LOOP
+// GUIDE INTERACTION
 // ============================
 
-const clock = new THREE.Clock();
 
-function animate() {
-  requestAnimationFrame(animate);
+function updateGuideInteraction() {
+  const distance = player.position.distanceTo(guide.position);
 
-  const delta = Math.min(clock.getDelta(), 0.05);
-
-  if (mixer) mixer.update(delta);
-
-  const forward = new THREE.Vector3(
-    -Math.sin(cameraYaw),
-    0,
-    -Math.cos(cameraYaw)
-  );
-
-  const right = new THREE.Vector3(
-    Math.cos(cameraYaw),
-    0,
-    -Math.sin(cameraYaw)
-  );
-
-  let moveDirection = new THREE.Vector3();
-
-  if (keys['KeyW']) moveDirection.add(forward);
-  if (keys['KeyS']) moveDirection.sub(forward);
-  if (keys['KeyD']) moveDirection.add(right);
-  if (keys['KeyA']) moveDirection.sub(right);
-
-  isMoving = moveDirection.lengthSq() > 0;
-
-  if (isMoving) {
-    moveDirection.normalize();
-
-    player.position.addScaledVector(moveDirection, movementSpeed * delta);
-
-    // Face the movement direction
-    player.rotation.y = Math.atan2(moveDirection.x, moveDirection.z);
-
-    if (walkAction) {
-      walkAction.setEffectiveWeight(1);
-    }
-  } else {
-    if (walkAction) {
-      walkAction.setEffectiveWeight(0);
-    }
+  if (missionActive && distance > 12) {
+    missionExplored = true;
   }
 
-  updateGuideInteraction();
+  nearGuide = distance < 4;
 
-updateCamera(delta);
+  if (!nearGuide || dialogueOpen) {
+    interactionPrompt.style.display = 'none';
+    return;
+  }
 
-renderer.render(scene, camera);
+  if (missionActive && missionExplored) {
+    interactionPrompt.textContent = 'E — REPORT BACK';
+  } else if (
+    mission2Active &&
+    mission2Enemies.length > 0 &&
+    mission2Enemies.every(enemy => enemy.defeated)
+  ) {
+    interactionPrompt.textContent = 'E — REPORT FOREST CLEARING';
+  } else if (
+    missionCompleted &&
+    !mission2Active &&
+    !mission2Completed
+  ) {
+    interactionPrompt.textContent = 'E — NEW MISSION';
+  } else if (!missionCompleted && !missionActive) {
+    interactionPrompt.textContent = 'E — TALK';
+  } else {
+    interactionPrompt.style.display = 'none';
+    return;
+  }
+
+  interactionPrompt.style.display = 'block';
 }
 
-updateCamera(1);
-animate();
 
-// ============================
-// RESIZE
-// ============================
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+window.addEventListener('keydown', (event) => {
+  if (event.code !== 'KeyE' || event.repeat) return;
 
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (dialogueOpen) {
+    if (dialogueMode === 'report') {
+      advanceReportDialogue();
+    } else if (dialogueMode === 'mission2') {
+      advanceForestMissionDialogue();
+    } else if (dialogueMode === 'mission2report') {
+      advanceForestReportDialogue();
+    } else {
+      advanceGuideDialogue();
+    }
+
+    return;
+  }
+
+  if (!nearGuide) return;
+
+  if (missionActive && missionExplored) {
+    startReportDialogue();
+  } else if (
+    mission2Active &&
+    mission2Enemies.length > 0 &&
+    mission2Enemies.every(enemy => enemy.defeated)
+  ) {
+    startForestReportDialogue();
+  } else if (
+    missionCompleted &&
+    !mission2Active &&
+    !mission2Completed
+  ) {
+    startForestMissionDialogue();
+  } else if (!missionCompleted && !missionActive) {
+    startGuideDialogue();
+  }
 });
 
 
-/* =====================================
-   SHENLONG PEAK - VILLAGE MODEL SYSTEM
-===================================== */
+// ============================
+// VILLAGE ASSET LOADING
+// ============================
 
 const villageAssetLoader = new GLTFLoader();
-
 const villageModels = {};
 
 const villageModelFiles = {
@@ -1353,71 +1107,1133 @@ function placeVillageModel(name, x, y, z, scale = 1, rotation = 0) {
     }
   });
 
-  village.add(model);
+  villageModelsGroup.add(model);
 
   return model;
 }
 
+
+ // ============================
+ // SHENLONG PEAK - PROPER VILLAGE
+ // ============================
+
+// Create a house with consistent size and correct ground placement.
+function placeHouse(x, z, rotation = 0, size = 9) {
+  const original = villageModels.house;
+
+  if (!original) {
+    console.warn('House model has not loaded.');
+    return;
+  }
+
+  const house = original.clone();
+
+  house.rotation.y = rotation;
+  house.scale.setScalar(1);
+
+  house.updateMatrixWorld(true);
+
+  // Measure the actual model dimensions.
+  const bounds = new THREE.Box3().setFromObject(house);
+  const dimensions = new THREE.Vector3();
+  bounds.getSize(dimensions);
+
+  const footprint = Math.max(dimensions.x, dimensions.z);
+
+  if (footprint > 0) {
+    house.scale.setScalar(size / footprint);
+  }
+
+  house.updateMatrixWorld(true);
+
+  // Place the bottom of the house exactly on the ground.
+  const finalBounds = new THREE.Box3().setFromObject(house);
+
+  house.position.set(
+    x,
+    -finalBounds.min.y,
+    z
+  );
+
+  house.traverse((object) => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+
+  villageModelsGroup.add(house);
+  return house;
+}
+
+function buildShenlongVillage() {
+  villageModelsGroup.clear();
+
+  // --------------------------------
+  // CENTRAL VILLAGE SQUARE
+  // --------------------------------
+
+  const square = new THREE.Mesh(
+    new THREE.PlaneGeometry(42, 38),
+    new THREE.MeshStandardMaterial({
+      color: 0x9b876b,
+      roughness: 1
+    })
+  );
+
+  square.rotation.x = -Math.PI / 2;
+  square.position.set(0, 0.045, -30);
+  square.receiveShadow = true;
+  villageModelsGroup.add(square);
+
+  // Main village entrance.
+  placeVillageModel('gate', 0, 0, 12, 1.6);
+
+  // --------------------------------
+  // HOUSES - LEFT STREET
+  // --------------------------------
+
+  placeHouse(-32, -2, Math.PI / 2, 10);
+  placeHouse(-32, -26, Math.PI / 2, 10);
+  placeHouse(-32, -52, Math.PI / 2, 10);
+  placeHouse(-32, -78, Math.PI / 2, 10);
+
+  // --------------------------------
+  // HOUSES - RIGHT STREET
+  // --------------------------------
+
+  placeHouse(32, -2, -Math.PI / 2, 10);
+  placeHouse(32, -26, -Math.PI / 2, 10);
+  placeHouse(32, -52, -Math.PI / 2, 10);
+  placeHouse(32, -78, -Math.PI / 2, 10);
+
+  // --------------------------------
+  // OUTER RESIDENTIAL HOUSES
+  // --------------------------------
+
+  placeHouse(-52, -16, Math.PI / 2, 9);
+  placeHouse(-52, -62, Math.PI / 2, 9);
+  placeHouse(52, -16, -Math.PI / 2, 9);
+  placeHouse(52, -62, -Math.PI / 2, 9);
+
+  // --------------------------------
+  // BACK ROW OF HOUSES
+  // --------------------------------
+
+  placeHouse(-17, -96, 0, 10);
+  placeHouse(17, -96, 0, 10);
+
+  // --------------------------------
+  // MARKETPLACE
+  // --------------------------------
+
+  placeVillageModel('marketStall', -12, 0, -20, 1.5);
+  placeVillageModel('marketStall', 12, 0, -20, 1.5, Math.PI);
+
+  placeVillageModel('marketStall', -12, 0, -43, 1.5);
+  placeVillageModel('marketStall', 12, 0, -43, 1.5, Math.PI);
+
+  placeVillageModel('barrel', -17, 0, -16, 1.2);
+  placeVillageModel('barrel', 17, 0, -16, 1.2);
+
+  placeVillageModel('basket', -8, 0, -16, 1.2);
+  placeVillageModel('pot', 8, 0, -16, 1.2);
+
+  placeVillageModel('crate', -17, 0, -47, 1.2);
+  placeVillageModel('box', 17, 0, -47, 1.2);
+
+  // --------------------------------
+  // VILLAGE LANDMARKS
+  // --------------------------------
+
+  // Elder's residence.
+  placeHouse(0, -112, 0, 12);
+
+  // Shrine entrance.
+  placeVillageModel('gate', 0, 0, -140, 1.5);
+
+  // --------------------------------
+  // TREES AROUND THE VILLAGE
+  // --------------------------------
+
+  const treePositions = [
+    [-65, 5], [65, 5],
+    [-65, -35], [65, -35],
+    [-65, -85], [65, -85],
+    [-45, -115], [45, -115],
+    [-20, -130], [20, -130]
+  ];
+
+  treePositions.forEach(([x, z]) => {
+    placeVillageModel('plumTree', x, 0, z, 1.8);
+  });
+
+  // --------------------------------
+  // FENCES
+  // --------------------------------
+
+  placeVillageModel('fence', -45, 0, -5, 1.2);
+  placeVillageModel('fence', -45, 0, -13, 1.2);
+  placeVillageModel('fence', 45, 0, -5, 1.2);
+  placeVillageModel('fence', 45, 0, -13, 1.2);
+
+  placeVillageModel('fence', -45, 0, -78, 1.2);
+  placeVillageModel('fence', 45, 0, -78, 1.2);
+
+  console.log('Shenlong Peak village constructed.');
+}
+
+// --------------------------------
+// LOAD AND BUILD VILLAGE
+// --------------------------------
+
 loadVillageAssets().then(() => {
   buildShenlongVillage();
+  village.visible = false;
+
+  console.log('Shenlong Peak is ready!');
+}).catch((error) => {
+  console.error('Village construction failed:', error);
 });
 
 
-/* =====================================
-   SHENLONG PEAK - MAIN VILLAGE LAYOUT
-===================================== */
 
-function buildShenlongVillage() {
+ // ============================
+ // AXIOM COMBAT SYSTEM - V1
+ // ============================
 
-  // VILLAGE ENTRANCE
-  placeVillageModel('gate', 0, 0, 0, 1.5);
+const imp = new THREE.Group();
+imp.name = 'ForestImp';
 
-  // CENTRAL ROAD
-  for (let z = -8; z >= -48; z -= 10) {
-    placeVillageModel('roadEnd', 0, 0.02, z, 1.5);
-  }
+const impSkin = new THREE.MeshStandardMaterial({
+  color: 0x526d42,
+  roughness: 1
+});
 
-  // CENTRAL SQUARE
-  placeVillageModel('roadCross', 0, 0.03, -25, 1.5);
+const impDark = new THREE.MeshStandardMaterial({
+  color: 0x283b2b,
+  roughness: 1
+});
 
-  // MARKETPLACE
-  placeVillageModel('marketStall', 15, 0, -24, 1.3);
-  placeVillageModel('marketStall', 23, 0, -24, 1.3, Math.PI);
-  placeVillageModel('barrel', 13, 0, -19, 1);
-  placeVillageModel('basket', 18, 0, -19, 1);
-  placeVillageModel('pot', 24, 0, -19, 1);
+const impEyes = new THREE.MeshStandardMaterial({
+  color: 0xff382e,
+  emissive: 0xaa1100,
+  emissiveIntensity: 2
+});
 
-  // RESIDENTIAL DISTRICT
-  placeVillageModel('house', -22, 0, -20, 1);
-  placeVillageModel('house', -38, 0, -30, 1, Math.PI / 2);
-  placeVillageModel('house', -22, 0, -42, 1, Math.PI);
+const impBody = new THREE.Mesh(
+  new THREE.SphereGeometry(0.65, 8, 7),
+  impSkin
+);
+impBody.position.y = 1.05;
+imp.add(impBody);
 
-  // ELDER'S RESIDENCE
-  placeVillageModel('house', 28, 0, -52, 1.3);
+const impHead = new THREE.Mesh(
+  new THREE.SphereGeometry(0.48, 8, 7),
+  impSkin
+);
+impHead.position.set(0, 1.9, 0.05);
+imp.add(impHead);
 
-  // HEALER'S RESIDENCE
-  placeVillageModel('house', -28, 0, -55, 0.9);
-
-  // TRAINING AREA
-  placeVillageModel('barrel', -5, 0, -55, 1);
-  placeVillageModel('crate', 5, 0, -55, 1);
-
-  // SHRINE APPROACH
-  placeVillageModel('roadCorner', 0, 0.03, -65, 1.5);
-  placeVillageModel('gate', 0, 0, -82, 1.2);
-
-  // TREES
-  placeVillageModel('plumTree', -45, 0, -15, 1.5);
-  placeVillageModel('plumTree', 43, 0, -18, 1.5);
-  placeVillageModel('plumTree', -45, 0, -48, 1.5);
-  placeVillageModel('plumTree', 42, 0, -52, 1.5);
-
-  // FENCES
-  placeVillageModel('fence', -32, 0, -17, 1);
-  placeVillageModel('fence', -32, 0, -25, 1);
-  placeVillageModel('fence', 35, 0, -42, 1);
-  placeVillageModel('fence', 35, 0, -50, 1);
-
-  console.log('Shenlong Peak layout created!');
+// Pointed ears.
+for (const side of [-1, 1]) {
+  const ear = new THREE.Mesh(
+    new THREE.ConeGeometry(0.17, 0.65, 5),
+    impDark
+  );
+  ear.position.set(side * 0.48, 2.05, 0);
+  ear.rotation.z = side * -0.8;
+  imp.add(ear);
 }
 
+// Eyes.
+for (const side of [-1, 1]) {
+  const eye = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 6, 6),
+    impEyes
+  );
+  eye.position.set(side * 0.18, 1.95, 0.44);
+  imp.add(eye);
+}
+
+// Arms and legs.
+for (const side of [-1, 1]) {
+  const arm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.16, 0.8, 6),
+    impSkin
+  );
+  arm.position.set(side * 0.65, 1.05, 0);
+  arm.rotation.z = side * -0.4;
+  imp.add(arm);
+
+  const leg = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.18, 0.65, 6),
+    impDark
+  );
+  leg.position.set(side * 0.27, 0.35, 0);
+  imp.add(leg);
+}
+
+// Horns.
+for (const side of [-1, 1]) {
+  const horn = new THREE.Mesh(
+    new THREE.ConeGeometry(0.12, 0.48, 5),
+    impDark
+  );
+  horn.position.set(side * 0.25, 2.32, 0);
+  horn.rotation.z = side * -0.35;
+  imp.add(horn);
+}
+
+imp.traverse((object) => {
+  if (object.isMesh) {
+    object.castShadow = true;
+    object.receiveShadow = true;
+  }
+});
+
+imp.position.set(0, 0, -125);
+scene.add(imp);
+
+// Combat stats.
+let impHealth = 100;
+const impMaxHealth = 100;
+
+let playerHealth = 100;
+const playerMaxHealth = 100;
+
+let playerXP = 0;
+let attackCooldown = 0;
+let enemyAttackCooldown = 0;
+
+let impDefeated = false;
+let combatStarted = false;
+let combatMessageTimer = 0;
+
+const impSpeed = 2.8;
+const impAttackRange = 2.5;
+
+// Update health displays.
+function updateCombatHUD() {
+  document.getElementById('enemyHealthFill').style.width =
+    `${Math.max(0, impHealth / impMaxHealth * 100)}%`;
+
+  document.getElementById('playerHealthFill').style.width =
+    `${Math.max(0, playerHealth / playerMaxHealth * 100)}%`;
+
+  document.getElementById('xpDisplay').textContent =
+    `XP: ${playerXP}`;
+}
+
+function showCombatMessage(message, duration = 2) {
+  combatMessage.textContent = message;
+  combatMessage.style.display = 'block';
+  combatMessageTimer = duration;
+}
+
+// Player sword attack.
+
+function performAttack() {
+  if (attackCooldown > 0 || dialogueOpen || playerHealth <= 0) return;
+
+  attackCooldown = 0.65;
+
+  const forward = new THREE.Vector3(
+    Math.sin(player.rotation.y),
+    0,
+    Math.cos(player.rotation.y)
+  );
+
+  // Original test Imp.
+  if (!impDefeated) {
+    const toImp = new THREE.Vector3()
+      .subVectors(imp.position, player.position);
+
+    const distance = toImp.length();
+
+    toImp.y = 0;
+    toImp.normalize();
+
+    if (distance <= 4 && forward.dot(toImp) > 0.15) {
+      impHealth = Math.max(0, impHealth - 25);
+      updateCombatHUD();
+
+      if (impHealth <= 0) {
+        defeatImp();
+      }
+    }
+  }
+
+  // Mission enemies.
+  if (!mission2Active) return;
+
+  for (const enemy of mission2Enemies) {
+    if (enemy.defeated) continue;
+
+    const toEnemy = new THREE.Vector3()
+      .subVectors(enemy.model.position, player.position);
+
+    const distance = toEnemy.length();
+
+    toEnemy.y = 0;
+    toEnemy.normalize();
+
+    if (distance <= 4 && forward.dot(toEnemy) > 0.15) {
+      enemy.health = Math.max(0, enemy.health - 25);
+
+      updateMissionEnemyHUD();
+
+      if (enemy.health <= 0) {
+        defeatMissionEnemy(enemy);
+      }
+
+      // One enemy per sword attack.
+      break;
+    }
+  }
+}
+
+
+function defeatImp() {
+  if (impDefeated) return;
+
+  impDefeated = true;
+  imp.visible = false;
+
+  playerXP += 25;
+
+  updateCombatHUD();
+
+  showCombatMessage('FOREST IMP DEFEATED  +25 XP', 4);
+
+  console.log('Forest Imp defeated. 25 XP awarded.');
+}
+
+
+function spawnForestMissionEnemies() {
+  // Remove any previous mission enemies.
+  mission2Enemies.forEach(enemy => scene.remove(enemy.model));
+  mission2Enemies = [];
+
+  const enemyPositions = [
+    { x: -10, z: -158, alpha: false },
+    { x: 10, z: -166, alpha: false },
+    { x: -4, z: -177, alpha: false },
+    { x: 7, z: -184, alpha: true }
+  ];
+
+  enemyPositions.forEach((position, index) => {
+    const model = imp.clone(true);
+
+    model.position.set(position.x, 0, position.z);
+    model.scale.setScalar(position.alpha ? 1.4 : 1);
+    model.visible = true;
+
+    scene.add(model);
+
+    mission2Enemies.push({
+      model,
+      name: position.alpha ? 'ALPHA IMP' : 'FOREST IMP',
+      health: position.alpha ? 200 : 100,
+      maxHealth: position.alpha ? 200 : 100,
+      damage: position.alpha ? 15 : 10,
+      speed: position.alpha ? 2.2 : 2.8,
+      attackCooldown: 0,
+      defeated: false,
+      xpReward: position.alpha ? 60 : 25
+    });
+  });
+
+  console.log('Forest Clearing enemies spawned:', mission2Enemies.length);
+}
+
+function defeatMissionEnemy(enemy) {
+  if (enemy.defeated) return;
+
+  enemy.defeated = true;
+  enemy.model.visible = false;
+
+  playerXP += enemy.xpReward;
+
+  updateCombatHUD();
+
+  showCombatMessage(
+    `${enemy.name} DEFEATED  +${enemy.xpReward} XP`,
+    2.5
+  );
+
+  console.log(`${enemy.name} defeated.`);
+}
+
+function updateMissionEnemyHUD() {
+  if (!mission2Active) return;
+
+  let nearestEnemy = null;
+  let nearestDistance = Infinity;
+
+  mission2Enemies.forEach(enemy => {
+    if (enemy.defeated) return;
+
+    const distance = player.position.distanceTo(enemy.model.position);
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestEnemy = enemy;
+    }
+  });
+
+  if (!nearestEnemy || nearestDistance > 22) {
+    combatHUD.style.display = 'none';
+    return;
+  }
+
+  combatHUD.style.display = 'block';
+
+  document.getElementById('enemyName').textContent =
+    nearestEnemy.name;
+
+  document.getElementById('enemyHealthFill').style.width =
+    `${Math.max(0, nearestEnemy.health / nearestEnemy.maxHealth * 100)}%`;
+}
+
+function updateMissionEnemies(delta) {
+ if (!mission2Active || playerRecovering || playerHealth <= 0) return;
+
+  mission2Enemies.forEach(enemy => {
+    if (enemy.defeated) return;
+
+    enemy.attackCooldown = Math.max(
+      0,
+      enemy.attackCooldown - delta
+    );
+
+    const direction = new THREE.Vector3()
+      .subVectors(player.position, enemy.model.position);
+
+    direction.y = 0;
+
+    const distance = direction.length();
+
+    if (distance < 22) {
+      if (distance > 2.5) {
+        direction.normalize();
+
+        enemy.model.position.addScaledVector(
+          direction,
+          enemy.speed * delta
+        );
+
+        enemy.model.rotation.y = Math.atan2(
+          direction.x,
+          direction.z
+        );
+      }
+
+      if (
+        distance <= 2.5 &&
+        enemy.attackCooldown <= 0
+      ) {
+        enemy.attackCooldown = 1.5;
+
+        playerHealth = Math.max(
+          0,
+          playerHealth - enemy.damage
+        );
+
+        updateCombatHUD();
+
+        showCombatMessage(
+          `-${enemy.damage} VITALITY`,
+          0.8
+        );
+
+        if (playerHealth <= 0) {
+          showCombatMessage('YOU HAVE FALLEN', 5);
+        }
+      }
+    }
+  });
+
+  updateMissionEnemyHUD();
+}
+
+// Enemy AI and combat updates.
+function updateCombat(delta) {
+  if (playerRecovering) return;
+  attackCooldown = Math.max(0, attackCooldown - delta);
+  enemyAttackCooldown = Math.max(0, enemyAttackCooldown - delta);
+
+  if (combatMessageTimer > 0) {
+    combatMessageTimer -= delta;
+
+    if (combatMessageTimer <= 0) {
+      combatMessage.style.display = 'none';
+    }
+  }
+
+  if (impDefeated || playerHealth <= 0) return;
+
+  const direction = new THREE.Vector3()
+    .subVectors(player.position, imp.position);
+
+  direction.y = 0;
+
+  const distance = direction.length();
+
+  // Activate combat when the player approaches.
+  if (distance < 22) {
+    if (!combatStarted) {
+      combatStarted = true;
+      combatHUD.style.display = 'block';
+      showCombatMessage('A FOREST IMP APPROACHES', 2.5);
+    }
+
+    // Move towards the player.
+    if (distance > impAttackRange) {
+      direction.normalize();
+
+      imp.position.addScaledVector(
+        direction,
+        impSpeed * delta
+      );
+
+      imp.rotation.y = Math.atan2(
+        direction.x,
+        direction.z
+      );
+    }
+
+    // Attack the player.
+    if (
+      distance <= impAttackRange &&
+      enemyAttackCooldown <= 0
+    ) {
+      enemyAttackCooldown = 1.4;
+
+      playerHealth = Math.max(0, playerHealth - 10);
+
+      updateCombatHUD();
+
+      showCombatMessage('-10 VITALITY', 0.8);
+
+      if (playerHealth <= 0) {
+        showCombatMessage('YOU HAVE FALLEN', 5);
+      }
+    }
+  }
+}
+
+// F key triggers sword attack.
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyF' && !event.repeat) {
+    performAttack();
+  }
+});
+
+updateCombatHUD();
+
+
+// ============================================
+// AXIOM - HEALER & TELEPORTATION RECOVERY
+// ============================================
+
+// Recovery destination
+const healerHousePosition = new THREE.Vector3(-25, 0, -39);
+
+// Recovery state
+let playerRecovering = false;
+let recoveryTimer = 0;
+let recoveryPhase = 'none';
+let recoveryParticles = null;
+let recoveryParticleMaterial = null;
+
+// Screen fade
+const recoveryOverlay = document.createElement('div');
+
+recoveryOverlay.id = 'recoveryOverlay';
+
+recoveryOverlay.style.cssText = `
+  position: absolute;
+  inset: 0;
+  background: #050b13;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 100;
+  transition: opacity 0.8s ease;
+`;
+
+document.getElementById('game').appendChild(recoveryOverlay);
+
+// Recovery message
+const recoveryText = document.createElement('div');
+
+recoveryText.style.cssText = `
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #e8d4a7;
+  font-family: Georgia, serif;
+  font-size: 25px;
+  letter-spacing: 3px;
+  text-align: center;
+  text-shadow: 0 0 20px #d9ad63;
+  z-index: 110;
+  display: none;
+  width: 90%;
+`;
+
+recoveryText.textContent = 'THE HEALER HAS RESTORED YOUR VITALITY';
+
+document.getElementById('game').appendChild(recoveryText);
+
+
+// --------------------------------------------
+// CREATE HEALER NPC
+// --------------------------------------------
+
+const healer = new THREE.Group();
+
+const healerRobe = new THREE.MeshStandardMaterial({
+  color: 0x426b72,
+  roughness: 0.9
+});
+
+const healerSkin = new THREE.MeshStandardMaterial({
+  color: 0xd4a47d,
+  roughness: 1
+});
+
+const healerHair = new THREE.MeshStandardMaterial({
+  color: 0xddd5bd,
+  roughness: 1
+});
+
+const healerBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.42, 0.58, 1.6, 8),
+  healerRobe
+);
+
+healerBody.position.y = 1.4;
+healer.add(healerBody);
+
+const healerHead = new THREE.Mesh(
+  new THREE.SphereGeometry(0.36, 10, 10),
+  healerSkin
+);
+
+healerHead.position.y = 2.48;
+healer.add(healerHead);
+
+const healerHairMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.39, 8, 7),
+  healerHair
+);
+
+healerHairMesh.scale.set(1, 0.55, 1);
+healerHairMesh.position.y = 2.7;
+healer.add(healerHairMesh);
+
+healer.position.set(-25, 0, -39);
+
+healer.traverse(object => {
+  if (object.isMesh) {
+    object.castShadow = true;
+    object.receiveShadow = true;
+  }
+});
+
+scene.add(healer);
+
+
+// --------------------------------------------
+// CREATE HEALER'S HOUSE
+// --------------------------------------------
+
+function createHealerHouse() {
+  const house = new THREE.Group();
+
+  const wall = new THREE.MeshStandardMaterial({
+    color: 0xb9a78b,
+    roughness: 1
+  });
+
+  const roof = new THREE.MeshStandardMaterial({
+    color: 0x394c4c,
+    roughness: 1,
+    flatShading: true
+  });
+
+  const wood = new THREE.MeshStandardMaterial({
+    color: 0x493529,
+    roughness: 1
+  });
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(9, 5, 8),
+    wall
+  );
+
+  body.position.y = 2.5;
+  house.add(body);
+
+  const roofMesh = new THREE.Mesh(
+    new THREE.ConeGeometry(7.2, 3.5, 4),
+    roof
+  );
+
+  roofMesh.position.y = 6.7;
+  roofMesh.rotation.y = Math.PI / 4;
+  house.add(roofMesh);
+
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 2.6, 0.15),
+    wood
+  );
+
+  door.position.set(0, 1.3, 4.08);
+  house.add(door);
+
+  // Glowing healer sign
+  const signMaterial = new THREE.MeshStandardMaterial({
+    color: 0x8ac6a5,
+    emissive: 0x347f63,
+    emissiveIntensity: 1.8
+  });
+
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 1.1, 0.18),
+    signMaterial
+  );
+
+  sign.position.set(0, 3.5, 4.12);
+  house.add(sign);
+
+  house.position.set(-25, 0, -39);
+
+  house.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+
+  scene.add(house);
+}
+
+createHealerHouse();
+
+
+// --------------------------------------------
+// TELEPORT PARTICLES
+// --------------------------------------------
+
+function createRecoveryParticles() {
+  const particleCount = 180;
+
+  const positions = new Float32Array(particleCount * 3);
+
+  for (let i = 0; i < particleCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 0.6 + Math.random() * 1.2;
+
+    positions[i * 3] = Math.cos(angle) * radius;
+    positions[i * 3 + 1] = Math.random() * 3.5;
+    positions[i * 3 + 2] = Math.sin(angle) * radius;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(positions, 3)
+  );
+
+  recoveryParticleMaterial = new THREE.PointsMaterial({
+    color: 0x80d9ff,
+    size: 0.13,
+    transparent: true,
+    opacity: 1,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  recoveryParticles = new THREE.Points(
+    geometry,
+    recoveryParticleMaterial
+  );
+
+  scene.add(recoveryParticles);
+}
+
+function updateRecoveryParticles(delta) {
+  if (!recoveryParticles) return;
+
+  recoveryParticles.rotation.y += delta * 2.5;
+
+  const positions =
+    recoveryParticles.geometry.attributes.position;
+
+  for (let i = 0; i < positions.count; i++) {
+    positions.array[i * 3 + 1] += delta * 1.8;
+
+    if (positions.array[i * 3 + 1] > 4) {
+      positions.array[i * 3 + 1] = 0;
+    }
+  }
+
+  positions.needsUpdate = true;
+}
+
+
+// --------------------------------------------
+// START RECOVERY
+// --------------------------------------------
+
+function startPlayerRecovery() {
+  if (playerRecovering) return;
+
+  playerRecovering = true;
+  recoveryPhase = 'teleportOut';
+  recoveryTimer = 0;
+
+  // Stop player input.
+  Object.keys(keys).forEach(key => {
+    keys[key] = false;
+  });
+
+  dialogueOpen = false;
+  dialogueBox.style.display = 'none';
+  interactionPrompt.style.display = 'none';
+
+  combatHUD.style.display = 'none';
+
+  // Stop enemy movement while recovering.
+  playerHealth = 0;
+
+  createRecoveryParticles();
+
+  recoveryParticles.position.copy(player.position);
+
+  showCombatMessage('YOU HAVE FALLEN...', 3);
+
+  console.log('Player recovery sequence started.');
+}
+
+
+// --------------------------------------------
+// COMPLETE TELEPORT
+// --------------------------------------------
+
+function teleportToHealer() {
+  // Move player to the healer's house.
+  player.position.set(-25, 0, -48);
+
+  // Face the healer.
+  player.rotation.y = Math.PI;
+
+  // Reset camera angle.
+  cameraYaw = 0;
+  cameraPitch = 0.08;
+
+  // Restore vitality.
+  playerHealth = playerMaxHealth;
+
+  // Reset combat cooldowns.
+  attackCooldown = 0;
+  enemyAttackCooldown = 0;
+
+  // Move enemies back to their original spawn points.
+  if (!impDefeated) {
+    imp.position.set(0, 0, -125);
+  }
+
+  mission2Enemies.forEach((enemy, index) => {
+    if (enemy.defeated) return;
+
+    const positions = [
+      [-10, -158],
+      [10, -166],
+      [-4, -177],
+      [7, -178]
+    ];
+
+    const position = positions[index];
+
+    if (position) {
+      enemy.model.position.set(position[0], 0, position[1]);
+    }
+  });
+
+  updateCombatHUD();
+
+  console.log('Player teleported to healer.');
+}
+
+
+// --------------------------------------------
+// RECOVERY UPDATE
+// --------------------------------------------
+
+function updatePlayerRecovery(delta) {
+  if (!playerRecovering) return;
+
+  recoveryTimer += delta;
+
+  if (recoveryPhase === 'teleportOut') {
+    if (recoveryParticles) {
+      recoveryParticles.position.copy(player.position);
+      updateRecoveryParticles(delta);
+    }
+
+    if (recoveryTimer > 1.5) {
+      recoveryOverlay.style.opacity = '1';
+      recoveryPhase = 'fadeOut';
+      recoveryTimer = 0;
+    }
+  }
+
+  else if (recoveryPhase === 'fadeOut') {
+    if (recoveryTimer > 1) {
+      player.visible = false;
+
+      if (recoveryParticles) {
+        scene.remove(recoveryParticles);
+        recoveryParticles.geometry.dispose();
+        recoveryParticles.material.dispose();
+        recoveryParticles = null;
+      }
+
+      teleportToHealer();
+
+      player.visible = true;
+
+      recoveryText.style.display = 'block';
+      recoveryPhase = 'fadeIn';
+      recoveryTimer = 0;
+
+      recoveryOverlay.style.opacity = '0';
+    }
+  }
+
+  else if (recoveryPhase === 'fadeIn') {
+    if (recoveryTimer > 2.5) {
+      recoveryText.style.display = 'none';
+
+      playerRecovering = false;
+      recoveryPhase = 'none';
+      recoveryTimer = 0;
+
+      combatMessage.style.display = 'none';
+
+      console.log('Recovery complete. Player can continue.');
+    }
+  }
+}
+
+
+// --------------------------------------------
+// AUTOMATIC DEFEAT DETECTION
+// --------------------------------------------
+
+function checkPlayerDefeat() {
+  if (playerHealth <= 0 && !playerRecovering) {
+    startPlayerRecovery();
+  }
+}
+
+// ============================================
+// END HEALER & TELEPORTATION RECOVERY
+// ============================================
+
+
+// ============================
+// GAME LOOP
+// ============================
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.05);
+
+  if (mixer) mixer.update(delta);
+
+  const forward = new THREE.Vector3(
+    -Math.sin(cameraYaw),
+    0,
+    -Math.cos(cameraYaw)
+  );
+
+  const right = new THREE.Vector3(
+    Math.cos(cameraYaw),
+    0,
+    -Math.sin(cameraYaw)
+  );
+
+  const moveDirection = new THREE.Vector3();
+
+ if (!playerRecovering) {
+  if (keys['KeyW']) moveDirection.add(forward);
+  if (keys['KeyS']) moveDirection.sub(forward);
+  if (keys['KeyD']) moveDirection.add(right);
+  if (keys['KeyA']) moveDirection.sub(right);
+}
+
+  isMoving = moveDirection.lengthSq() > 0;
+
+  if (isMoving) {
+    moveDirection.normalize();
+
+    player.position.addScaledVector(
+      moveDirection,
+      movementSpeed * delta
+    );
+
+    player.rotation.y = Math.atan2(
+      moveDirection.x,
+      moveDirection.z
+    );
+
+    if (walkAction) {
+      walkAction.setEffectiveWeight(1);
+    }
+  } else {
+    if (walkAction) {
+      walkAction.setEffectiveWeight(0);
+    }
+  }
+
+  checkPlayerDefeat();
+
+if (!playerRecovering) {
+  updateGuideInteraction();
+  updateCombat(delta);
+  updateMissionEnemies(delta);
+
+  // Prevent movement while the player is recovering.
+  if (playerRecovering) {
+    isMoving = false;
+  }
+}
+
+updatePlayerRecovery(delta);
+updateCamera(delta);
+
+renderer.render(scene, camera);
+}
+
+updateCamera(1);
+animate();
+
+// ============================
+// RESIZE
+// ============================
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
