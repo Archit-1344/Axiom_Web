@@ -1781,8 +1781,9 @@ function buildShenlongVillage() {
   // VILLAGE LANDMARKS
   // --------------------------------
 
-  // (The Elder's residence at z = -112 was removed so the first
-  // imp's spawn area is open ground.)
+  // (Ryujin's Chief Hall is built separately in buildChiefHall(),
+  // west of the main road at z = -115, so the first imp's spawn
+  // area at z = -125 stays open ground.)
 
   // Shrine entrance.
   placeVillageModel('gate', 0, 0, -140, 1.5);
@@ -2999,7 +3000,7 @@ const trainerDialogue = {
   report: [
     "Three paths walked. You learn quickly, faster than most who arrive from the Church.",
     "Something troubles me, though. The imps never used to gather like that. Calm for years, then suddenly driven, as if something was herding them.",
-    "Go to the Dragon Emperor's hall at the back of the village. Ryujin will want to hear of this."
+    "Go to the Chief's Hall at the back of the village, west of the main road. Ryujin will want to hear of this."
   ],
   done: [
     "Keep practising. Spirit Bolt on R, guard on Q. A warrior who stops learning is already beaten."
@@ -3525,36 +3526,15 @@ const ryujinBuild = buildVillager({
   facing: 0
 });
 
+// Chief's Hall: west of the main road, at the head of the village.
+// The hall is built in buildChiefHall() (Part 4, near buildShrine).
+const CHIEF = { x: -30, z: -115, rot: Math.PI / 2 }; // rot: hall faces east, toward the road
+
 const ryujin = ryujinBuild.group;
-ryujin.position.set(0, 0.2, -102);
+ryujin.position.set(CHIEF.x - 2, 0.4, CHIEF.z); // on the hall dais
+ryujin.rotation.y = CHIEF.rot;
 scene.add(ryujin);
-addCircleCollider(worldColliders, 0, -102, 1.0);
-
-const ryujinDais = new THREE.Mesh(
-  new THREE.CylinderGeometry(3.2, 3.4, 0.2, 16),
-  stoneMaterial
-);
-ryujinDais.position.set(0, 0.1, -102);
-ryujinDais.receiveShadow = true;
-scene.add(ryujinDais);
-
-// Two red banners flanking the dais.
-const bannerMat = new THREE.MeshStandardMaterial({ color: 0x8a1f1f, roughness: 1 });
-for (const side of [-1, 1]) {
-  const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.12, 5, 6), darkWoodMaterial
-  );
-  pole.position.set(side * 4.2, 2.5, -103);
-  pole.castShadow = true;
-  scene.add(pole);
-
-  const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4, 0.06), bannerMat);
-  cloth.position.set(side * 4.2, 3.4, -103);
-  cloth.castShadow = true;
-  scene.add(cloth);
-
-  addCircleCollider(worldColliders, side * 4.2, -103, 0.3);
-}
+addCircleCollider(worldColliders, CHIEF.x - 2, CHIEF.z, 1.0);
 
 // ---------- Clue objects ----------
 
@@ -3791,7 +3771,7 @@ function updateStory(delta) {
     rjStage = 'available';
     if (missionObjective) {
       missionObjective.textContent =
-        'Seek an audience with Ryujin at the back of the village.';
+        'Seek an audience with Ryujin at the Chief\'s Hall, west of the main road.';
     }
   }
 
@@ -3802,7 +3782,7 @@ function updateStory(delta) {
       player.position.z - ryujin.position.z
     );
   } else {
-    ryujin.rotation.y = 0;
+    ryujin.rotation.y = CHIEF.rot;
   }
 
   // Clues only appear once Ryujin has sent the player out.
@@ -3838,9 +3818,6 @@ function updateStory(delta) {
 
 // ============================================================
 // AXIOM - PART 4: SHRINE, EAST FOREST, SUMMIT & RYU (FR-13/14/15)
-// Paste this whole block into main.js directly ABOVE the
-// "GAME LOOP" section (after the Ryujin / clues code).
-// Then apply the small edits listed in the chat reply.
 // ============================================================
 
 // ---------- helpers ----------
@@ -4015,7 +3992,7 @@ function shrineBanner(x, z) {
   addCircleCollider(worldColliders, x, z, 0.3);
 }
 
-function makeShrinePlaque(text, x, y, z) {
+function makeShrinePlaque(text, x, y, z, parent = scene) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -4036,7 +4013,7 @@ function makeShrinePlaque(text, x, y, z) {
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) })
   );
   plaque.position.set(x, y, z);
-  scene.add(plaque);
+  parent.add(plaque);
 }
 
 function buildShrineHall() {
@@ -4406,8 +4383,123 @@ function buildForest() {
   }
 }
 
+// ============================================================
+// THE CHIEF'S HALL (Ryujin's residence)
+// Built in local coordinates (front = +z), then rotated to face the road.
+// ============================================================
+
+function buildChiefHall() {
+  const g = new THREE.Group();
+  g.position.set(CHIEF.x, 0, CHIEF.z);
+  g.rotation.y = CHIEF.rot;
+  scene.add(g);
+
+  // Local -> world colliders (valid for rot = PI/2: wx = x0 + lz, wz = z0 - lx).
+  const lBox = (x1, x2, z1, z2) =>
+    addBoxCollider(worldColliders, CHIEF.x + z1, CHIEF.x + z2, CHIEF.z - x2, CHIEF.z - x1);
+  const lCircle = (x, z, r) =>
+    addCircleCollider(worldColliders, CHIEF.x + z, CHIEF.z - x, r);
+
+  // Terrace, steps, carpet
+  mkBox(20, 0.2, 17, shrineStone, 0, 0.1, 0.5, g);
+  mkBox(6, 0.1, 1.2, shrineStone, 0, 0.05, 9.4, g);
+  mkBox(7.5, 0.06, 2.4, shrineStoneDark, 0, 0.03, 9.9, g);
+  mkBox(3, 0.04, 8, shrineRed, 0, 0.22, 0.2, g);
+
+  // Walls (open front)
+  mkBox(14.6, 5, 0.7, shrinePlaster, 0, 2.7, -5.65, g);
+  lBox(-7.3, 7.3, -6, -5.3);
+  for (const s of [-1, 1]) {
+    mkBox(0.6, 5, 9.4, shrinePlaster, s * 7, 2.7, -1.3, g);
+    lBox(Math.min(s * 6.7, s * 7.3), Math.max(s * 6.7, s * 7.3), -6, 3.4);
+  }
+
+  // Pillars + beams
+  [-7, -3.5, 3.5, 7].forEach((x) => {
+    mkCyl(0.55, 0.6, 0.35, shrineStoneDark, x, 0.38, 3.4, 10, g);
+    mkCyl(0.4, 0.45, 5, shrineRed, x, 2.9, 3.4, 10, g);
+  });
+  lCircle(-3.5, 3.4, 0.5);
+  lCircle(3.5, 3.4, 0.5);
+  mkBox(15.6, 0.5, 0.6, shrineRed, 0, 5.6, 3.4, g);
+  mkBox(15.6, 0.5, 0.6, shrineRed, 0, 5.6, -5.8, g);
+  for (const s of [-1, 1]) mkBox(0.6, 0.5, 9.6, shrineRed, s * 7, 5.6, -1.3, g);
+
+  // Two-tier roof + gold finial
+  const r1geo = new THREE.ConeGeometry(11, 3, 4);
+  r1geo.rotateY(Math.PI / 4);
+  const roof1 = new THREE.Mesh(r1geo, roofMaterial);
+  roof1.scale.set(1, 1, 0.8);
+  roof1.position.set(0, 7.35, -1.3);
+  roof1.castShadow = true;
+  g.add(roof1);
+
+  mkBox(6, 2.4, 4.8, shrinePlaster, 0, 8.0, -1.3, g);
+  mkBox(2, 1, 0.1, warmLightMaterial, 0, 8.0, 1.15, g);
+
+  const r2geo = new THREE.ConeGeometry(5.4, 2.4, 4);
+  r2geo.rotateY(Math.PI / 4);
+  const roof2 = new THREE.Mesh(r2geo, roofMaterial);
+  roof2.scale.set(1, 1, 0.85);
+  roof2.position.set(0, 10.4, -1.3);
+  roof2.castShadow = true;
+  g.add(roof2);
+
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), shrineGold);
+  finial.position.set(0, 11.9, -1.3);
+  g.add(finial);
+
+  makeShrinePlaque('HALL OF RYUJIN', 0, 4.5, 3.75, g);
+
+  // Interior: dais, dragon crest, tapestries, warm light
+  mkCyl(2.6, 2.8, 0.2, shrineStone, 0, 0.3, -2, 28, g);
+  const daisRing = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.07, 6, 40), shrineGold);
+  daisRing.rotation.x = Math.PI / 2;
+  daisRing.position.set(0, 0.41, -2);
+  g.add(daisRing);
+
+  const disc = mkCyl(0.8, 0.8, 0.1, shrineGold, 0, 3.6, -5.27, 16, g);
+  disc.rotation.x = Math.PI / 2;
+  const crestRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.09, 6, 28), shrineGold);
+  crestRing.position.set(0, 3.6, -5.27);
+  g.add(crestRing);
+  for (const s of [-1, 1]) mkBox(2.2, 3.6, 0.05, shrineRed, s * 4.6, 2.9, -5.28, g);
+
+  const light = new THREE.PointLight(0xffc870, 1.8, 20);
+  light.position.set(0, 4, -1.3);
+  g.add(light);
+
+  // Forecourt: stone lanterns + banners + dragon guardians
+  const lantern = (x, z) => {
+    mkCyl(0.4, 0.5, 0.5, shrineStoneDark, x, 0.45, z, 8, g);
+    mkCyl(0.17, 0.17, 1.2, shrineStone, x, 1.3, z, 8, g);
+    mkBox(0.8, 0.7, 0.8, warmLightMaterial, x, 2.25, z, g);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 4), shrineStoneDark);
+    cap.position.set(x, 2.88, z);
+    cap.rotation.y = Math.PI / 4;
+    cap.castShadow = true;
+    g.add(cap);
+    lCircle(x, z, 0.5);
+  };
+  lantern(-4.5, 7);
+  lantern(4.5, 7);
+
+  for (const s of [-1, 1]) {
+    mkCyl(0.1, 0.12, 5.5, darkWoodMaterial, s * 8.8, 3, 5.5, 6, g);
+    mkBox(1.2, 2.8, 0.06, shrineRed, s * 8.8, 4.0, 5.5, g);
+    lCircle(s * 8.8, 5.5, 0.3);
+  }
+
+  dragonStatue(CHIEF.x + 7.5, CHIEF.z - 8.4, CHIEF.rot);
+  dragonStatue(CHIEF.x + 7.5, CHIEF.z + 8.4, CHIEF.rot);
+
+  // Paved path from the hall steps to the main road
+  pathSegment(CHIEF.x + 10, CHIEF.z, -6, CHIEF.z, 4);
+}
+
 buildShrine();
 buildForest();
+buildChiefHall();
 flushTrees();
 
 function updateShrineFx(t) {
