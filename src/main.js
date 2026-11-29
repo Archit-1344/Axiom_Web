@@ -31,6 +31,108 @@ renderer.toneMappingExposure = 1.15;
 document.getElementById('game').appendChild(renderer.domElement);
 
 // ============================
+// INTRO / START SCREEN
+// ============================
+
+let gameStarted = false;
+
+const introStyle = document.createElement('style');
+introStyle.textContent = `
+  #introScreen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(16, 22, 26, 0.88) 0%, rgba(7, 10, 12, 0.98) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #eee3d0;
+    font-family: Inter, sans-serif;
+    z-index: 300;
+    padding: 24px;
+    transition: opacity 0.9s ease;
+  }
+
+  #introSubtitle {
+    color: #bba47e;
+    font-size: 12px;
+    letter-spacing: 5px;
+    margin-bottom: 12px;
+  }
+
+  #introTitle {
+    color: #e8c68b;
+    font-family: Georgia, serif;
+    font-size: clamp(36px, 5vw, 56px);
+    letter-spacing: 8px;
+    margin-bottom: 28px;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+  }
+
+  #introStory {
+    max-width: 620px;
+    font-size: 15px;
+    line-height: 1.85;
+    color: #d9ccb4;
+    margin-bottom: 34px;
+  }
+
+  #introControls {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #9e8a68;
+    margin-bottom: 42px;
+    line-height: 1.8;
+  }
+
+  #introPrompt {
+    color: #f1dfbd;
+    font-size: 14px;
+    letter-spacing: 4px;
+    padding: 12px 28px;
+    border: 1px solid rgba(215, 183, 126, 0.6);
+    background: rgba(215, 183, 126, 0.08);
+    animation: pulsePrompt 2s infinite ease-in-out;
+  }
+
+  @keyframes pulsePrompt {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+`;
+document.head.appendChild(introStyle);
+
+const introScreen = document.createElement('div');
+introScreen.id = 'introScreen';
+introScreen.innerHTML = `
+  <div id="introSubtitle">PART I</div>
+  <div id="introTitle">AXIOM: SHENLONG PEAK</div>
+  <div id="introStory">
+    Sent by the Church of AXIOM to a remote mountain village, you arrive at Shenlong Peak 
+    under the shadow of ancient legends. Strange creatures prowl the eastern woods, 
+    and whispers of the Dragon Emperor hang heavy in the mist.<br><br>
+    Explore the village, master the three paths of combat, and uncover what lies above the clouds.
+  </div>
+  <div id="introControls">
+    WASD — MOVE &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
+    F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; R — SPIRIT BOLT &nbsp;·&nbsp; J — JOURNAL
+  </div>
+  <div id="introPrompt">PRESS ENTER TO BEGIN</div>
+`;
+document.getElementById('game').appendChild(introScreen);
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Enter' && !gameStarted) {
+    gameStarted = true;
+    introScreen.style.opacity = '0';
+    setTimeout(() => {
+      introScreen.style.display = 'none';
+    }, 900);
+  }
+});
+
+// ============================
 // LIGHTING
 // ============================
 
