@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampMaps } from './surfaces.js';
 
 // ============================================================
 // AXIOM - SHENLONG PEAK TRAINING GROUNDS + MASTER'S HOUSE
@@ -68,7 +69,7 @@ export function createTrainingGrounds({
     stoneDark: M(0x5b5e5b, { flatShading: true }),
     straw: M(0xc9b27a),
     paper: M(0xffe6b0, { emissive: 0xffb35a, emissiveIntensity: 0.5 }),
-    glow: M(0xffb45c, { emissive: 0xff8a24, emissiveIntensity: 1.8 }),
+    glow: M(0xffb45c, { ...lampMaps, emissive: 0xff8a24, emissiveIntensity: 4 }),
     rune: M(0x8fe3ff, { emissive: 0x2d9fe0, emissiveIntensity: 1.6 }),
     banner: M(0x8a1f1f),
     blossomA: M(0xe9a9bd, { flatShading: true }),
@@ -785,7 +786,7 @@ export function createTrainingGrounds({
   function update(delta, elapsed) {
     // Lantern flame flicker.
     mat.glow.emissiveIntensity =
-      1.7 + Math.sin(elapsed * 7) * 0.15 + Math.sin(elapsed * 13.3) * 0.1;
+      4 + Math.sin(elapsed * 7) * 0.15 + Math.sin(elapsed * 13.3) * 0.1;
     mat.rune.emissiveIntensity = 1.5 + Math.sin(elapsed * 2.2) * 0.5;
     runeRing.material.opacity = 0.65 + Math.sin(elapsed * 2.2) * 0.2;
 

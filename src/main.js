@@ -3,6 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createDominoProtocol } from './domino.js';
 import { createTrainingGrounds } from './trainingGrounds.js';
+import { createLighting } from './lighting.js';
+import { createTerrain, mountainGeometry } from './terrain.js';
+import { lampMaps } from './surfaces.js';
+import { createLocomotion } from './locomotion.js';
+import { plantVillage } from './vegetation.js';
 
 // ============================
 // AXIOM - SHENLONG PEAK
@@ -10,7 +15,7 @@ import { createTrainingGrounds } from './trainingGrounds.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9c8);
-scene.fog = new THREE.Fog(0x9bb9c8, 60, 260);
+scene.fog = new THREE.Fog(0x98b4c2, 32, 275);
 
 const camera = new THREE.PerspectiveCamera(
   65,
@@ -19,14 +24,12 @@ const camera = new THREE.PerspectiveCamera(
   400
 );
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer();
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 0.95;
 
 document.getElementById('game').appendChild(renderer.domElement);
 
@@ -115,7 +118,7 @@ introScreen.innerHTML = `
     Explore the village, master the three paths of combat, and uncover what lies above the clouds.
   </div>
   <div id="introControls">
-    WASD — MOVE &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
+    WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
     F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; R — SPIRIT BOLT &nbsp;·&nbsp; J — JOURNAL
   </div>
   <div id="introPrompt">PRESS ENTER TO BEGIN</div>
@@ -136,44 +139,15 @@ window.addEventListener('keydown', (event) => {
 // LIGHTING
 // ============================
 
-const ambient = new THREE.HemisphereLight(0xcfe7ff, 0x35402d, 2.2);
-scene.add(ambient);
-
-const sunlight = new THREE.DirectionalLight(0xffe2b5, 3);
-sunlight.position.set(-25, 35, 20);
-sunlight.castShadow = true;
-sunlight.shadow.mapSize.set(2048, 2048);
-scene.add(sunlight);
+const lighting = createLighting(renderer, scene, camera);
 
 // ============================
 // TERRAIN
 // ============================
 
-const groundGeometry = new THREE.PlaneGeometry(360, 360, 100, 100);
-groundGeometry.rotateX(-Math.PI / 2);
-
-const groundMaterial = new THREE.MeshStandardMaterial({
-  color: 0x657b57,
-  roughness: 1
-});
-
-const ground = new THREE.Mesh(groundGeometry, groundMaterial);
-ground.position.z = -60; // covers z = -240 .. 120
-ground.receiveShadow = true;
-scene.add(ground);
-
-// Main village road
-const path = new THREE.Mesh(
-  new THREE.PlaneGeometry(12, 200),
-  new THREE.MeshStandardMaterial({
-    color: 0x9b8767,
-    roughness: 1
-  })
-);
-
-path.rotation.x = -Math.PI / 2;
-path.position.set(0, 0.03, -80);
-scene.add(path);
+const FOREST = { x: 84, z: -150, clearing: 14, rx: 40, rz: 28 };
+const FOREST_PATH = [[6, -135], [40, -135], [56, -141], [72, -148]];
+const terrain = createTerrain(scene, FOREST, FOREST_PATH, distToSeg);
 
 // ============================
 // COLLISION SYSTEM
@@ -313,26 +287,11 @@ const COLLIDER_KINDS = { gate: 'gate', plumTree: 'trunk' };
 // MOUNTAIN SCENERY
 // ============================
 
-function s(x, z, height, width, color) {
-  const geometry = new THREE.ConeGeometry(width, height, 7, 3);
-  const material = new THREE.MeshStandardMaterial({
-    color,
-    flatShading: true,
-    roughness: 1
-  });
-
-  const mountain = new THREE.Mesh(geometry, material);
-  mountain.position.set(x, height / 2 - 2, z);
-  mountain.rotation.y = Math.random() * Math.PI;
-  mountain.castShadow = true;
-  scene.add(mountain);
-}
-
 function createMountain(x, z, height, width, color) {
-  const geometry = new THREE.ConeGeometry(width, height, 7, 3);
+  const geometry = mountainGeometry(width, height, color);
 
   const material = new THREE.MeshStandardMaterial({
-    color,
+    vertexColors: true,
     flatShading: true,
     roughness: 1
   });
@@ -340,7 +299,7 @@ function createMountain(x, z, height, width, color) {
   const mountain = new THREE.Mesh(geometry, material);
 
   mountain.position.set(x, height / 2 - 2, z);
-  mountain.rotation.y = Math.random() * Math.PI;
+  mountain.rotation.y = x * 0.13;
   mountain.castShadow = true;
   mountain.receiveShadow = true;
 
@@ -407,9 +366,10 @@ const stoneMaterial = new THREE.MeshStandardMaterial({
 });
 
 const warmLightMaterial = new THREE.MeshStandardMaterial({
+  ...lampMaps,
   color: 0xffb45c,
   emissive: 0xff8a24,
-  emissiveIntensity: 2
+  emissiveIntensity: 4.5
 });
 
 // ============================
@@ -1038,21 +998,18 @@ function advanceForestReportDialogue() {
 // ============================
 
 const player = new THREE.Group();
+player.rotation.y = Math.PI;
 scene.add(player);
 
-let character = null;
-let mixer = null;
-let walkAction = null;
-let drawAction = null;
+let updateLocomotion = null;
 
 const loader = new GLTFLoader();
 
 loader.load(
   '/models/samurai.glb',
   (gltf) => {
-    character = gltf.scene;
-
-    character.scale.setScalar(1);
+    const character = gltf.scene;
+    character.scale.setScalar(1.5);
 
     character.traverse((object) => {
       if (object.isMesh) {
@@ -1063,29 +1020,7 @@ loader.load(
 
     player.add(character);
 
-    mixer = new THREE.AnimationMixer(character);
-
-    gltf.animations.forEach((clip) => {
-      console.log('Animation found:', clip.name);
-    });
-
-    const walkClip = gltf.animations.find((clip) =>
-      /walk|run/i.test(clip.name)
-    );
-
-    const drawClip = gltf.animations.find((clip) =>
-      /draw/i.test(clip.name)
-    );
-
-    if (walkClip) {
-      walkAction = mixer.clipAction(walkClip);
-      walkAction.setEffectiveWeight(0);
-      walkAction.play();
-    }
-
-    if (drawClip) {
-      drawAction = mixer.clipAction(drawClip);
-    }
+    updateLocomotion = createLocomotion(character, gltf.animations);
 
     document.getElementById('loading').classList.add('hidden');
     console.log('Samurai loaded!');
@@ -1110,6 +1045,10 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('keyup', (event) => {
   keys[event.code] = false;
+});
+
+window.addEventListener('blur', () => {
+  for (const code in keys) keys[code] = false;
 });
 
 const movementSpeed = 8;
@@ -1356,7 +1295,7 @@ function placeVillageModel(name, x, y, z, scale = 1, rotation = 0) {
 
   const model = original.clone();
 
-  model.position.set(x, y, z);
+  model.position.set(x, y + terrain.heightAt(x, z), z);
   model.scale.setScalar(scale);
   model.rotation.y = rotation;
 
@@ -1795,9 +1734,9 @@ function updateVillagers(delta, elapsed) {
     v.arms[0].rotation.x += (-swing * 0.8 - v.arms[0].rotation.x) * k;
     v.arms[1].rotation.x += (swing * 0.8 - v.arms[1].rotation.x) * k;
 
-    pos.y = walking
+    pos.y = terrain.heightAt(pos.x, pos.z) + (walking
       ? Math.abs(Math.sin(elapsed * 6 * v.speed + v.phase)) * 0.05
-      : 0;
+      : 0);
   }
 }
 
@@ -1809,19 +1748,6 @@ function buildShenlongVillage() {
   // --------------------------------
   // CENTRAL VILLAGE SQUARE
   // --------------------------------
-
-  const square = new THREE.Mesh(
-    new THREE.PlaneGeometry(42, 38),
-    new THREE.MeshStandardMaterial({
-      color: 0x9b876b,
-      roughness: 1
-    })
-  );
-
-  square.rotation.x = -Math.PI / 2;
-  square.position.set(0, 0.045, -30);
-  square.receiveShadow = true;
-  villageModelsGroup.add(square);
 
   // Main village entrance.
   placeVillageModel('gate', 0, 0, 12, 1.6);
@@ -3345,6 +3271,7 @@ function castSpiritBolt() {
   boltCooldown = 0.9;
 
   spawnBolt(player.position, target.model.position);
+  terrain.impact(target.model.position);
   domino.resolveHit(target, attrBonus.boltDamage()); // bolts trigger resonance too
   updateAttrHUD();
 }
@@ -3995,7 +3922,7 @@ function buildInstanced(list, parts) {
     const mesh = new THREE.InstancedMesh(part.geo, mat, list.length);
 
     list.forEach((t, i) => {
-      o.position.set(t.x, 0, t.z);
+      o.position.set(t.x, terrain.heightAt(t.x, t.z) - 0.08, t.z);
       o.rotation.set(0, t.rot, 0);
       o.scale.setScalar(t.s);
       o.updateMatrix();
@@ -4007,7 +3934,7 @@ function buildInstanced(list, parts) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    mesh.computeBoundingSphere();
     scene.add(mesh);
   });
 }
@@ -4229,7 +4156,7 @@ function buildShrine() {
   // Courtyard floor + central paved path
   const yard = new THREE.Mesh(
     new THREE.PlaneGeometry(maxX - minX, frontZ - backZ),
-    new THREE.MeshStandardMaterial({ color: 0x7d796f, roughness: 1 })
+    new THREE.MeshStandardMaterial({ ...terrain.maps, color: 0x938e85, roughness: 1 })
   );
   yard.rotation.x = -Math.PI / 2;
   yard.position.set(0, 0.06, (frontZ + backZ) / 2);
@@ -4238,10 +4165,17 @@ function buildShrine() {
 
   const paving = new THREE.Mesh(
     new THREE.PlaneGeometry(5.5, 20),
-    new THREE.MeshStandardMaterial({ color: 0xa8a293, roughness: 1 })
+    new THREE.MeshStandardMaterial({ ...terrain.maps, color: 0xb9b09f, roughness: 1 })
   );
   paving.rotation.x = -Math.PI / 2;
   paving.position.set(0, 0.07, -150);
+  for (const surface of [yard, paving]) {
+    const { uv } = surface.geometry.attributes;
+    const { width, height } = surface.geometry.parameters;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * width / 5, uv.getY(i) * height / 5);
+    }
+  }
   paving.receiveShadow = true;
   scene.add(paving);
 
@@ -4280,23 +4214,6 @@ function buildShrine() {
 // THE EAST FOREST (imp fight)
 // ============================================================
 
-const FOREST = { x: 84, z: -150, clearing: 14, rx: 40, rz: 28 };
-const FOREST_PATH = [[6, -135], [40, -135], [56, -141], [72, -148]];
-
-function pathSegment(ax, az, bx, bz, w) {
-  const len = Math.hypot(bx - ax, bz - az);
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, len + w * 0.8),
-    new THREE.MeshStandardMaterial({ color: 0x9b8767, roughness: 1 })
-  );
-  m.rotation.order = 'YXZ';
-  m.rotation.x = -Math.PI / 2;
-  m.rotation.y = Math.atan2(bx - ax, bz - az);
-  m.position.set((ax + bx) / 2, 0.04, (az + bz) / 2);
-  m.receiveShadow = true;
-  scene.add(m);
-}
-
 function nearForestPath(x, z, margin) {
   for (let i = 0; i < FOREST_PATH.length - 1; i++) {
     const [ax, az] = FOREST_PATH[i];
@@ -4330,15 +4247,6 @@ function buildForestGate() {
 
 function buildImpClearing() {
   const { x: cx, z: cz, clearing } = FOREST;
-
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(clearing + 1.5, 36),
-    new THREE.MeshStandardMaterial({ color: 0x6f6149, roughness: 1 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(cx, 0.045, cz);
-  ground.receiveShadow = true;
-  scene.add(ground);
 
   // Ring of standing stones (open to the west, where the path enters).
   for (let i = 0; i < 12; i++) {
@@ -4381,25 +4289,6 @@ function buildImpClearing() {
 }
 
 function buildForest() {
-  // Trail from the village road, past the shrine gate, into the forest.
-  for (let i = 0; i < FOREST_PATH.length - 1; i++) {
-    const [ax, az] = FOREST_PATH[i];
-    const [bx, bz] = FOREST_PATH[i + 1];
-    pathSegment(ax, az, bx, bz, 5);
-  }
-
-  // Darker forest floor.
-  const floorGeo = new THREE.CircleGeometry(1, 40);
-  floorGeo.rotateX(-Math.PI / 2);
-  const floor = new THREE.Mesh(
-    floorGeo,
-    new THREE.MeshStandardMaterial({ color: 0x4c6340, roughness: 1 })
-  );
-  floor.scale.set(FOREST.rx + 4, 1, FOREST.rz + 4);
-  floor.position.set(FOREST.x, 0.02, FOREST.z);
-  floor.receiveShadow = true;
-  scene.add(floor);
-
   buildForestGate();
   buildImpClearing();
 
@@ -4449,7 +4338,7 @@ function buildForest() {
       if (nearForestPath(x, z, 3.2)) continue;
 
       const s = 0.6 + seeded() * 1.1;
-      o.position.set(x, 0.3 * s, z);
+      o.position.set(x, terrain.heightAt(x, z) + 0.23 * s, z);
       o.rotation.set(0, seeded() * Math.PI, 0);
       o.scale.set(s, s * yScale, s);
       o.updateMatrix();
@@ -4460,7 +4349,7 @@ function buildForest() {
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.frustumCulled = false;
+    mesh.computeBoundingSphere();
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
@@ -4478,7 +4367,7 @@ function buildForest() {
 
     if (!inside || Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.clearing + 2 || nearForestPath(x, z, 4)) continue;
 
-    const log = mkCyl(0.35, 0.4, 4, woodMaterial, x, 0.35, z, 7);
+    const log = mkCyl(0.35, 0.4, 4, woodMaterial, x, terrain.heightAt(x, z) + 0.3, z, 7);
     log.rotation.z = Math.PI / 2;
     log.rotation.y = seeded() * Math.PI;
     addCircleCollider(worldColliders, x, z, 0.8);
@@ -4595,14 +4484,13 @@ function buildChiefHall() {
   dragonStatue(CHIEF.x + 7.5, CHIEF.z - 8.4, CHIEF.rot);
   dragonStatue(CHIEF.x + 7.5, CHIEF.z + 8.4, CHIEF.rot);
 
-  // Paved path from the hall steps to the main road
-  pathSegment(CHIEF.x + 10, CHIEF.z, -6, CHIEF.z, 4);
 }
 
 buildShrine();
 buildForest();
 buildChiefHall();
 flushTrees();
+plantVillage(scene, terrain, seeded, (x, z) => addCircleCollider(worldColliders, x, z, 0.38));
 
 function updateShrineFx(t) {
   if (shrineAnim.crystal) {
@@ -4625,6 +4513,7 @@ const SUMMIT = { x: 0, z: -320, y: 60, radius: 24, clamp: 21 };
 const SUMMIT_START = { x: 0, z: -306 };
 
 const summitGroup = new THREE.Group();
+summitGroup.visible = false;
 scene.add(summitGroup);
 
 (function buildSummit() {
@@ -5152,6 +5041,7 @@ function beginAscent() {
 }
 
 function arriveAtSummit() {
+  summitGroup.visible = true;
   summitActive = true;
 
   player.position.set(SUMMIT_START.x, SUMMIT.y, SUMMIT_START.z);
@@ -5433,7 +5323,7 @@ function updateRyu(delta) {
   }
 
   // ----- summit world -----
-  player.position.y = summitActive ? SUMMIT.y : 0;
+  player.position.y = summitActive ? SUMMIT.y : terrain.heightAt(player.position.x, player.position.z);
 
   if (summitActive) {
     const dx = player.position.x - SUMMIT.x;
@@ -5516,14 +5406,15 @@ function updateRyu(delta) {
 // GAME LOOP
 // ============================
 
-const clock = new THREE.Clock();
+const clock = new THREE.Timer();
+clock.connect(document);
 
 function animate() {
   requestAnimationFrame(animate);
 
+  clock.update();
   const delta = Math.min(clock.getDelta(), 0.05);
-
-  if (mixer) mixer.update(delta);
+  const startX = player.position.x, startZ = player.position.z;
 
   const forward = new THREE.Vector3(
     -Math.sin(cameraYaw),
@@ -5551,23 +5442,13 @@ function animate() {
   if (isMoving) {
     moveDirection.normalize();
 
-    player.position.addScaledVector(
-      moveDirection,
-      movementSpeed * (isGuarding() ? 0.5 : 1) * delta
-    );
+    const speed = keys.ShiftLeft || keys.ShiftRight ? 1.85 : movementSpeed;
+    player.position.addScaledVector(moveDirection, speed * (isGuarding() ? 0.5 : 1) * delta);
 
     player.rotation.y = Math.atan2(
       moveDirection.x,
       moveDirection.z
     );
-
-    if (walkAction) {
-      walkAction.setEffectiveWeight(1);
-    }
-  } else {
-    if (walkAction) {
-      walkAction.setEffectiveWeight(0);
-    }
   }
 
   // Solid world: slide along houses, mountains, props and villagers.
@@ -5592,18 +5473,22 @@ function animate() {
   updateTraining(delta);
   updateStory(delta);
   updateRyu(delta);
-  updateVillagers(delta, clock.elapsedTime);
+  updateVillagers(delta, clock.getElapsed());
+  const travel = Math.hypot(player.position.x - startX, player.position.z - startZ);
+  updateLocomotion?.(delta, isMoving ? Math.min(travel, movementSpeed * delta) : 0);
 
   // Chain-reaction knockback must not push imps through walls.
   [impEnemy, ...mission2Enemies].forEach((enemy) => {
     if (!enemy.defeated) {
       resolveCollisions(enemy.model.position, enemyRadius(enemy));
+      const pos = enemy.model.position;
+      pos.y = terrain.heightAt(pos.x, pos.z);
     }
   });
 
   updateCamera(delta);
 
-  renderer.render(scene, camera);
+  lighting.render(player.position);
 }
 
 updateCamera(1);
@@ -5617,7 +5502,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
 
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  lighting.resize();
 });
 
 // ============================

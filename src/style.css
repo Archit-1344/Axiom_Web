@@ -28,6 +28,11 @@ canvas {
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  background: radial-gradient(ellipse 340px 230px at top left, #1019239e, transparent);
+}
+
+#playerCombatHUD, #dominoHUD, .brand, .location {
+  text-shadow: 0 1px 4px #101923, 0 1px 10px #101923a6;
 }
 
 .brand {
@@ -38,7 +43,6 @@ canvas {
   font-size: 30px;
   letter-spacing: 7px;
   color: #f0d5a0;
-  text-shadow: 0 0 20px #d9a85b44;
 }
 
 .location {
@@ -70,10 +74,17 @@ canvas {
 .controls {
   position: absolute;
   bottom: 30px;
-  left: 36px;
+  right: 30px;
   font-size: 10px;
   letter-spacing: 2px;
-  color: #c5d0d9;
+  color: white;
+  text-shadow: 0 1px 4px #101923;
+  background: #10192399;
+  padding-right: 10px;
+}
+
+@media (max-width: 660px) {
+  .controls { display: none; }
 }
 
 .controls span {
