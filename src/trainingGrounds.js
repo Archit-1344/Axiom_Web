@@ -745,41 +745,6 @@ export function createTrainingGrounds({
   root.add(petals);
 
   // ============================================================
-  // MASTER DRESSING (beard, topknot, wooden sword)
-  // ============================================================
-
-  function adornMaster(group) {
-    const white = M(0xe6e2d6);
-
-    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 6), white);
-    beard.rotation.x = Math.PI;
-    beard.position.set(0, 2.2, 0.3);
-    group.add(beard);
-
-    for (const s of [-1, 1]) {
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), white);
-      brow.position.set(s * 0.16, 2.67, 0.34);
-      brow.rotation.z = s * -0.2;
-      group.add(brow);
-    }
-
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), white);
-    knot.position.set(0, 3.0, -0.05);
-    group.add(knot);
-
-    // Sheathed practice sword at the hip.
-    const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.5, 6), mat.timberDark);
-    sheath.rotation.x = Math.PI / 2;
-    sheath.rotation.z = 0.15;
-    sheath.position.set(-0.56, 1.1, -0.1);
-    group.add(sheath);
-
-    group.traverse((m) => {
-      if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
-    });
-  }
-
-  // ============================================================
   // PER-FRAME
   // ============================================================
 
@@ -824,5 +789,5 @@ export function createTrainingGrounds({
     bounds: { minX: CX - HX, maxX: CX + HX, minZ: CZ + Z_N, maxZ: CZ + Z_S }
   };
 
-  return { layout, adornMaster, update, root };
+  return { layout, update, root };
 }

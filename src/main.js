@@ -8,6 +8,16 @@ import { createTerrain, mountainGeometry } from './terrain.js';
 import { lampMaps } from './surfaces.js';
 import { createLocomotion } from './locomotion.js';
 import { plantVillage } from './vegetation.js';
+import { animateFace, buildVillager, castReady, chiefDef, guideDef, healerDef, trainerDef } from './characters.js';
+import { animateImp, buildDragon, buildImp } from './creatures.js';
+import { poseActor } from './rig.js';
+
+try {
+  await castReady;
+} catch (error) {
+  document.getElementById('loading').textContent = 'Unable to load the character models. Reload to retry.';
+  throw error;
+}
 
 // ============================
 // AXIOM - SHENLONG PEAK
@@ -518,89 +528,10 @@ function createPlatform(x, z, radius, color = 0x796b58) {
 // VILLAGE GUIDE NPC
 // ============================
 
-const guide = new THREE.Group();
-scene.add(guide);
-
-const guideRobe = new THREE.MeshStandardMaterial({
-  color: 0x344b48,
-  roughness: 1
-});
-
-const guideCloth = new THREE.MeshStandardMaterial({
-  color: 0xb18b59,
-  roughness: 1
-});
-
-const guideSkin = new THREE.MeshStandardMaterial({
-  color: 0xc99570,
-  roughness: 1
-});
-
-const guideHair = new THREE.MeshStandardMaterial({
-  color: 0x292522,
-  roughness: 1
-});
-
-const guideBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.42, 0.58, 1.6, 7),
-  guideRobe
-);
-guideBody.position.y = 1.45;
-guide.add(guideBody);
-
-const guideHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.38, 8, 8),
-  guideSkin
-);
-guideHead.position.y = 2.55;
-guide.add(guideHead);
-
-const guideHairMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(0.4, 8, 6),
-  guideHair
-);
-guideHairMesh.scale.set(1, 0.55, 1);
-guideHairMesh.position.y = 2.78;
-guide.add(guideHairMesh);
-
-const guideBelt = new THREE.Mesh(
-  new THREE.TorusGeometry(0.43, 0.09, 5, 8),
-  guideCloth
-);
-guideBelt.rotation.x = Math.PI / 2;
-guideBelt.position.y = 1.15;
-guide.add(guideBelt);
-
-for (const side of [-1, 1]) {
-  const arm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.16, 1.15, 6),
-    guideRobe
-  );
-
-  arm.position.set(side * 0.52, 1.55, 0);
-  arm.rotation.z = side * -0.18;
-  guide.add(arm);
-}
-
-for (const side of [-1, 1]) {
-  const leg = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.75, 0.3),
-    darkWoodMaterial
-  );
-
-  leg.position.set(side * 0.2, 0.38, 0);
-  guide.add(leg);
-}
-
+const guide = buildVillager(guideDef).group;
 guide.position.set(0, 0, -16);
+scene.add(guide);
 addCircleCollider(worldColliders, 0, -16, 0.7);
-
-guide.traverse((object) => {
-  if (object.isMesh) {
-    object.castShadow = true;
-    object.receiveShadow = true;
-  }
-});
 
 // ============================
 // NPC INTERACTION UI
@@ -1474,102 +1405,6 @@ const villagers = [];
 let nearVillager = null;
 let talkingVillager = null;
 
-function buildVillager(def) {
-  const group = new THREE.Group();
-  const mat = (color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 1 });
-
-  const robe = mat(def.robe);
-  const accent = mat(def.accent ?? 0xb18b59);
-  const hair = mat(def.hair ?? 0x292522);
-  const skin = mat(def.skin ?? 0xc99570);
-
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.58, 1.6, 7), robe
-  );
-  body.position.y = 1.45;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), skin);
-  head.position.y = 2.55;
-  group.add(head);
-
-  const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), hair);
-  hairMesh.scale.set(1, 0.55, 1);
-  hairMesh.position.y = 2.78;
-  group.add(hairMesh);
-
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.09, 5, 8), accent);
-  belt.rotation.x = Math.PI / 2;
-  belt.position.y = 1.15;
-  group.add(belt);
-
-  if (def.hat) {
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.32, 10), accent);
-    hat.position.y = 2.95;
-    group.add(hat);
-  }
-
-  // Arms and legs hang from pivots so they can swing.
-  const arms = [-1, 1].map((side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.52, 2.1, 0);
-    pivot.rotation.z = side * -0.12;
-    const arm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.16, 1.15, 6), robe
-    );
-    arm.position.y = -0.55;
-    pivot.add(arm);
-    group.add(pivot);
-    return pivot;
-  });
-
-  const legs = [-1, 1].map((side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.2, 0.78, 0);
-    const leg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.78, 0.3), darkWoodMaterial
-    );
-    leg.position.y = -0.39;
-    pivot.add(leg);
-    group.add(pivot);
-    return pivot;
-  });
-
-  if (def.prop === 'spear') {
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 3.2, 5), woodMaterial
-    );
-    shaft.position.set(0.72, 1.6, 0.2);
-    group.add(shaft);
-    const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.1, 0.4, 5), stoneMaterial
-    );
-    tip.position.set(0.72, 3.35, 0.2);
-    group.add(tip);
-  } else if (def.prop === 'staff') {
-    const staff = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.05, 2.3, 5), woodMaterial
-    );
-    staff.position.set(0.72, 1.15, 0.2);
-    group.add(staff);
-  } else if (def.prop === 'basket') {
-    const basket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.38, 0.55), woodMaterial
-    );
-    basket.position.set(0.62, 1.1, 0.3);
-    group.add(basket);
-  }
-
-  group.scale.setScalar(def.scale ?? 1);
-  group.rotation.y = def.facing ?? 0;
-  group.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
-  });
-
-  return { group, arms, legs };
-}
-
 function createVillagers() {
   const defs = [
     // Market stalls
@@ -1615,14 +1450,14 @@ function createVillagers() {
 
   defs.forEach((def, i) => {
     const spot = findFreeSpot(def.x, def.z, 0.6);
-    const { group, arms, legs } = buildVillager(def);
+    const { group } = buildVillager(def);
 
     group.position.set(spot.x, 0, spot.z);
     villageModelsGroup.add(group);
 
     villagers.push({
       name: def.name,
-      group, arms, legs,
+      group,
       lines: def.lines,
       lineIndex: 0,
       route: def.route || null,
@@ -1690,7 +1525,8 @@ function updateVillagers(delta, elapsed) {
 
   for (const v of villagers) {
     const pos = v.group.position;
-    let walking = false;
+    animateFace(v.group, elapsed, talkingVillager === v && dialogueOpen);
+    const startX = pos.x, startZ = pos.z;
 
     if (v === talkingVillager) {
       v.group.rotation.y = Math.atan2(
@@ -1718,25 +1554,12 @@ function updateVillagers(delta, elapsed) {
           pos.z += (dz / dist) * v.speed * delta;
           v.group.rotation.y = Math.atan2(dx, dz);
           resolveCollisions(pos, v.radius);
-          walking = true;
         }
       }
     }
 
-    // Walk cycle / idle sway.
-    const swing = walking
-      ? Math.sin(elapsed * 6 * v.speed + v.phase) * 0.55
-      : 0;
-    const k = Math.min(1, delta * 10);
-
-    v.legs[0].rotation.x += (swing - v.legs[0].rotation.x) * k;
-    v.legs[1].rotation.x += (-swing - v.legs[1].rotation.x) * k;
-    v.arms[0].rotation.x += (-swing * 0.8 - v.arms[0].rotation.x) * k;
-    v.arms[1].rotation.x += (swing * 0.8 - v.arms[1].rotation.x) * k;
-
-    pos.y = terrain.heightAt(pos.x, pos.z) + (walking
-      ? Math.abs(Math.sin(elapsed * 6 * v.speed + v.phase)) * 0.05
-      : 0);
+    pos.y = terrain.heightAt(pos.x, pos.z);
+    poseActor(v.group, elapsed + v.phase, delta, Math.hypot(pos.x - startX, pos.z - startZ));
   }
 }
 
@@ -1878,13 +1701,7 @@ loadVillageAssets().then(() => {
  // AXIOM COMBAT SYSTEM - V1
  // ============================
 
-const imp = new THREE.Group();
-imp.name = 'ForestImp';
-
-const impSkin = new THREE.MeshStandardMaterial({
-  color: 0x526d42,
-  roughness: 1
-});
+const imp = buildImp();
 
 const impDark = new THREE.MeshStandardMaterial({
   color: 0x283b2b,
@@ -1895,77 +1712,6 @@ const impEyes = new THREE.MeshStandardMaterial({
   color: 0xff382e,
   emissive: 0xaa1100,
   emissiveIntensity: 2
-});
-
-const impBody = new THREE.Mesh(
-  new THREE.SphereGeometry(0.65, 8, 7),
-  impSkin
-);
-impBody.position.y = 1.05;
-imp.add(impBody);
-
-const impHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.48, 8, 7),
-  impSkin
-);
-impHead.position.set(0, 1.9, 0.05);
-imp.add(impHead);
-
-// Pointed ears.
-for (const side of [-1, 1]) {
-  const ear = new THREE.Mesh(
-    new THREE.ConeGeometry(0.17, 0.65, 5),
-    impDark
-  );
-  ear.position.set(side * 0.48, 2.05, 0);
-  ear.rotation.z = side * -0.8;
-  imp.add(ear);
-}
-
-// Eyes.
-for (const side of [-1, 1]) {
-  const eye = new THREE.Mesh(
-    new THREE.SphereGeometry(0.09, 6, 6),
-    impEyes
-  );
-  eye.position.set(side * 0.18, 1.95, 0.44);
-  imp.add(eye);
-}
-
-// Arms and legs.
-for (const side of [-1, 1]) {
-  const arm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.16, 0.8, 6),
-    impSkin
-  );
-  arm.position.set(side * 0.65, 1.05, 0);
-  arm.rotation.z = side * -0.4;
-  imp.add(arm);
-
-  const leg = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.18, 0.65, 6),
-    impDark
-  );
-  leg.position.set(side * 0.27, 0.35, 0);
-  imp.add(leg);
-}
-
-// Horns.
-for (const side of [-1, 1]) {
-  const horn = new THREE.Mesh(
-    new THREE.ConeGeometry(0.12, 0.48, 5),
-    impDark
-  );
-  horn.position.set(side * 0.25, 2.32, 0);
-  horn.rotation.z = side * -0.35;
-  imp.add(horn);
-}
-
-imp.traverse((object) => {
-  if (object.isMesh) {
-    object.castShadow = true;
-    object.receiveShadow = true;
-  }
 });
 
 // Spawn points (always validated against colliders before use).
@@ -2152,7 +1898,7 @@ function spawnForestMissionEnemies() {
   mission2Enemies = [];
 
   MISSION_IMP_SPAWNS.forEach((position) => {
-    const model = imp.clone(true);
+    const model = buildImp();
     const spot = findFreeSpot(position.x, position.z, position.alpha ? 1.2 : 0.8);
 
     model.position.set(spot.x, 0, spot.z);
@@ -2436,61 +2182,10 @@ document.getElementById('game').appendChild(recoveryText);
 // CREATE HEALER NPC
 // --------------------------------------------
 
-const healer = new THREE.Group();
-
-const healerRobe = new THREE.MeshStandardMaterial({
-  color: 0x426b72,
-  roughness: 0.9
-});
-
-const healerSkin = new THREE.MeshStandardMaterial({
-  color: 0xd4a47d,
-  roughness: 1
-});
-
-const healerHair = new THREE.MeshStandardMaterial({
-  color: 0xddd5bd,
-  roughness: 1
-});
-
-const healerBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.42, 0.58, 1.6, 8),
-  healerRobe
-);
-
-healerBody.position.y = 1.4;
-healer.add(healerBody);
-
-const healerHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.36, 10, 10),
-  healerSkin
-);
-
-healerHead.position.y = 2.48;
-healer.add(healerHead);
-
-const healerHairMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(0.39, 8, 7),
-  healerHair
-);
-
-healerHairMesh.scale.set(1, 0.55, 1);
-healerHairMesh.position.y = 2.7;
-healer.add(healerHairMesh);
-
-// Stands just outside the healer house door (the house is solid now).
+const healer = buildVillager(healerDef).group;
 healer.position.set(-25, 0, -31.5);
 addCircleCollider(worldColliders, -25, -31.5, 0.7);
-
-healer.traverse(object => {
-  if (object.isMesh) {
-    object.castShadow = true;
-    object.receiveShadow = true;
-  }
-});
-
 scene.add(healer);
-
 
 // --------------------------------------------
 // CREATE HEALER'S HOUSE
@@ -2895,20 +2590,11 @@ const GROUNDS = grounds.layout;
 
 // ---------- Training Master NPC ----------
 
-const trainerBuild = buildVillager({
-  name: 'TRAINING MASTER',
-  robe: 0x7a2f2f,
-  accent: 0xd8c27a,
-  hair: 0xcfcfcf,
-  prop: 'staff'
-});
-
-const trainer = trainerBuild.group;
+const trainer = buildVillager(trainerDef).group;
 const TRAINER_HOME_ROT = GROUNDS.trainer.rot;
 trainer.position.set(GROUNDS.trainer.x, 0, GROUNDS.trainer.z);
 trainer.rotation.y = TRAINER_HOME_ROT;
 scene.add(trainer);
-grounds.adornMaster(trainer);
 addCircleCollider(worldColliders, GROUNDS.trainer.x, GROUNDS.trainer.z, 0.7);
 
 // ---------- Training stations ----------
@@ -3545,21 +3231,11 @@ window.addEventListener('keydown', (event) => {
 
 // ---------- Ryujin ----------
 
-const ryujinBuild = buildVillager({
-  name: 'RYUJIN',
-  robe: 0x8a1f1f,
-  accent: 0xd8b04c,
-  hair: 0xe8e4d8,
-  prop: 'staff',
-  scale: 1.25,
-  facing: 0
-});
-
 // Chief's Hall: west of the main road, at the head of the village.
 // The hall is built in buildChiefHall() (Part 4, near buildShrine).
 const CHIEF = { x: -30, z: -115, rot: Math.PI / 2 }; // rot: hall faces east, toward the road
 
-const ryujin = ryujinBuild.group;
+const ryujin = buildVillager(chiefDef).group;
 ryujin.position.set(CHIEF.x - 2, 0.4, CHIEF.z); // on the hall dais
 ryujin.rotation.y = CHIEF.rot;
 scene.add(ryujin);
@@ -4580,19 +4256,8 @@ let summitActive = false;
 // ============================================================
 
 const RY_SEGMENTS = 32;
-const ryuScaleMat = new THREE.MeshStandardMaterial({
-  color: 0xa8281f, roughness: 0.6, emissive: 0x330805, emissiveIntensity: 0.6, flatShading: true
-});
-const ryuBellyMat = new THREE.MeshStandardMaterial({ color: 0xd9b25a, roughness: 0.7, flatShading: true });
-const ryuSpikeMat = new THREE.MeshStandardMaterial({
-  color: 0xe8c26a, roughness: 0.5, emissive: 0x5a3f10, emissiveIntensity: 0.6, flatShading: true
-});
-const ryuEyeMat = new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffb020, emissiveIntensity: 3 });
-
 const ryu = {
-  group: new THREE.Group(),
-  segs: [],
-  head: null,
+  ...buildDragon(RY_SEGMENTS),
   headPos: new THREE.Vector3(SUMMIT.x, SUMMIT.y + 3.4, SUMMIT.z + 9),
   camTarget: new THREE.Vector3(),
   seg0: [],
@@ -4616,55 +4281,7 @@ const ryu = {
   blessed: false // future parts: check this for the Dragon's Blessing
 };
 
-scene.add(ryu.group);
-
-for (let i = 0; i < RY_SEGMENTS; i++) {
-  const t = i / (RY_SEGMENTS - 1);
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), ryuScaleMat);
-  body.castShadow = true;
-  g.add(body);
-
-  if (i % 2 === 0) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.1, 5), ryuSpikeMat);
-    spike.position.y = 1.0;
-    g.add(spike);
-  }
-
-  g.scale.setScalar(2.0 - 0.85 * t);
-  ryu.group.add(g);
-  ryu.segs.push(g);
-}
-
-(function buildRyuHead() {
-  const h = new THREE.Group();
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    m.castShadow = true;
-    h.add(m);
-    return m;
-  };
-
-  add(new THREE.SphereGeometry(1, 10, 8), ryuScaleMat, 0, 0, 0).scale.set(1.1, 1, 1.3);
-  add(new THREE.BoxGeometry(0.95, 0.75, 1.9), ryuScaleMat, 0, -0.15, 1.5);
-  add(new THREE.BoxGeometry(0.8, 0.28, 1.6), ryuBellyMat, 0, -0.7, 1.35);
-
-  for (const s of [-1, 1]) {
-    add(new THREE.ConeGeometry(0.2, 2.2, 5), ryuSpikeMat, s * 0.55, 1.1, -0.6, -1.0, 0, s * 0.35);
-    add(new THREE.SphereGeometry(0.16, 6, 6), ryuEyeMat, s * 0.55, 0.3, 0.95);
-    add(new THREE.CylinderGeometry(0.03, 0.06, 3.2, 4), ryuSpikeMat, s * 0.9, -0.2, 3.0, Math.PI / 2, 0, s * 0.25);
-  }
-
-  for (let i = 0; i < 5; i++) {
-    add(new THREE.ConeGeometry(0.28, 1.2, 5), ryuSpikeMat, 0, 0.9 - i * 0.08, -0.9 - i * 0.45, -0.6, 0, 0);
-  }
-
-  h.scale.setScalar(1.7);
-  ryu.group.add(h);
-  ryu.head = h;
-})();
+summitGroup.add(ryu.group);
 
 function ryuLayoutBody(time) {
   const C = new THREE.Vector3(SUMMIT.x, SUMMIT.y + 1.5, SUMMIT.z);
@@ -5355,7 +4972,11 @@ function updateRyu(delta) {
 
   // Hit flash
   ryu.flash = Math.max(0, ryu.flash - delta);
-  ryuScaleMat.emissiveIntensity = 0.6 + ryu.flash * 8;
+  if (summitActive) {
+    const speaking = dialogueOpen && (dialogueMode === 'riddle' || dialogueMode === 'story');
+    const roar = ryu.atk ? Math.min(1, ryu.atk.t / ryu.atk.dur) : 0;
+    ryu.update(T, speaking ? 0.18 + 0.5 * Math.abs(Math.sin(T * 7)) : roar, ryu.flash);
+  }
 
   // ----- attacks -----
   if (ryu.fightActive && !dialogueOpen && !playerRecovering && playerHealth > 0) {
@@ -5473,7 +5094,17 @@ function animate() {
   updateTraining(delta);
   updateStory(delta);
   updateRyu(delta);
-  updateVillagers(delta, clock.getElapsed());
+  const elapsed = clock.getElapsed();
+  updateVillagers(delta, elapsed);
+  poseActor(guide, elapsed, delta);
+  poseActor(trainer, elapsed + 0.7, delta);
+  poseActor(ryujin, elapsed + 1.9, delta);
+  poseActor(healer, elapsed + 2.6, delta);
+  animateFace(guide, elapsed, dialogueOpen && ['intro', 'report', 'mission2', 'mission2report'].includes(dialogueMode));
+  animateFace(trainer, elapsed, dialogueOpen && dialogueMode === 'trainer');
+  animateFace(ryujin, elapsed, dialogueOpen && dialogueMode === 'story' && !summitActive &&
+    document.getElementById('dialogueName').textContent === 'RYUJIN');
+  animateFace(healer, elapsed, false);
   const travel = Math.hypot(player.position.x - startX, player.position.z - startZ);
   updateLocomotion?.(delta, isMoving ? Math.min(travel, movementSpeed * delta) : 0);
 
@@ -5483,6 +5114,12 @@ function animate() {
       resolveCollisions(enemy.model.position, enemyRadius(enemy));
       const pos = enemy.model.position;
       pos.y = terrain.heightAt(pos.x, pos.z);
+      const cooldown = enemy === impEnemy ? enemyAttackCooldown : enemy.attackCooldown;
+      const travel = enemy.lastPosition ? Math.min(enemy.lastPosition.distanceTo(pos), 3 * delta) : 0;
+      enemy.lastPosition ??= new THREE.Vector3();
+      enemy.lastPosition.copy(pos);
+      poseActor(enemy.model, elapsed, delta, travel);
+      animateImp(enemy.model, elapsed, THREE.MathUtils.smoothstep(cooldown, 1.14, 1.4));
     }
   });
 

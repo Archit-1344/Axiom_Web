@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AXIOM • Character study</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; color:#f2e6cf; font:14px system-ui; background:radial-gradient(ellipse at 51% 41%,#434d50,#1a2025 55%,#0d1015 95%); }
+    canvas { position:fixed; inset:0; z-index:0; cursor:grab; }
+    canvas:active { cursor:grabbing; }
+    header, footer { position:fixed; z-index:1; left:4%; right:4%; display:flex; justify-content:space-between; align-items:center; gap:18px; pointer-events:none; }
+    header { top:5%; align-items:start; }
+    h1 { font:normal clamp(24px,3vw,46px) Georgia,serif; margin:9px 0; }
+    small { font-size:10px; text-transform:uppercase; letter-spacing:3px; color:#d8b87c; }
+    footer { bottom:4%; flex-wrap:wrap; }
+    nav { display:flex; flex-wrap:wrap; gap:3px; }
+    a, button { color:#c5c7c5; font:500 12px system-ui; text-decoration:none; border:1px solid #ffffff28; background:#11171ac9; padding:10px 14px; cursor:pointer; pointer-events:auto; }
+    button:hover,a:hover { color:white; border-color:#b69e72; }
+    button[aria-pressed=true] { color:#201b15; background:#e2c68e; }
+    p { color:#c0c6c6; font-size:12px; margin:0; }
+    @media(max-width:850px) { footer { gap:6px; } button,a { padding:7px 9px; } p { display:none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><small>AXIOM &nbsp; / &nbsp; Shenlong Peak</small><h1>Loading cast…</h1><p>Drag to rotate · Scroll to zoom</p></div>
+    <a href="/">Play game ↗</a>
+  </header>
+  <footer>
+    <nav aria-label="Characters"></nav>
+    <nav aria-label="View"><button id="walk" aria-pressed="false">Walk</button><button id="closeup">Close-up</button><button id="expression">Expression</button><button id="reset">Reset</button></nav>
+  </footer>
+  <script type="module" src="/src/preview.js"></script>
+</body>
+</html>
