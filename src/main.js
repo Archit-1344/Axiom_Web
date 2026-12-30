@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createDominoProtocol } from './domino.js';
+import { createPrologue } from './prologue.js';
 import { createTrainingGrounds } from './trainingGrounds.js';
 import { createLighting } from './lighting.js';
 import { createTerrain, mountainGeometry } from './terrain.js';
+import { buildPilgrimRoad, floorHeight } from './pilgrimRoad.js';
 import { lampMaps } from './surfaces.js';
 import { createLocomotion } from './locomotion.js';
 import { plantVillage } from './vegetation.js';
 import { animateFace, buildVillager, castReady, chiefDef, guideDef, healerDef, trainerDef } from './characters.js';
-import { animateImp, buildDragon, buildImp } from './creatures.js';
+import { animateImp, buildDragon, buildImp, carveGuardian } from './creatures.js';
 import { poseActor } from './rig.js';
+import { kit, roof, sanctuary, timberMaps, stoneMaps, cedar, brass, lamp, jade } from './architecture.js';
 
 try {
   await castReady;
@@ -122,21 +125,23 @@ introScreen.innerHTML = `
   <div id="introSubtitle">PART I</div>
   <div id="introTitle">AXIOM: SHENLONG PEAK</div>
   <div id="introStory">
-    Sent by the Church of AXIOM to a remote mountain village, you arrive at Shenlong Peak 
-    under the shadow of ancient legends. Strange creatures prowl the eastern woods, 
-    and whispers of the Dragon Emperor hang heavy in the mist.<br><br>
-    Explore the village, master the three paths of combat, and uncover what lies above the clouds.
+    You and Max grew up in the care of the Sisters of AXIOM. Today, three villages
+    send their seals to the church. Before the sun sets, each of you will know
+    which road to take.<br><br>
+    Beyond the pass lies Shenlong Peak, home of the Dragon Emperor.
   </div>
   <div id="introControls">
     WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
     F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; R — SPIRIT BOLT &nbsp;·&nbsp; J — JOURNAL
   </div>
   <div id="introPrompt">PRESS ENTER TO BEGIN</div>
+  <div style="margin-top:20px;letter-spacing:2px;font-size:11px">P &nbsp;·&nbsp; START AT THE MOUNTAIN PASS</div>
 `;
 document.getElementById('game').appendChild(introScreen);
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Enter' && !gameStarted) {
+  if ((event.code === 'Enter' || event.code === 'KeyP') && !gameStarted) {
+    if (event.code === 'KeyP') enterPass();
     gameStarted = true;
     introScreen.style.opacity = '0';
     setTimeout(() => {
@@ -176,11 +181,11 @@ function addCircleCollider(list, x, z, r) {
 }
 
 // Pushes a position (THREE.Vector3) out of every collider it overlaps.
-function resolveCollisions(position, radius) {
+function resolveCollisions(position, radius, lists = [worldColliders, villageColliders]) {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
 
-    for (const list of [worldColliders, villageColliders]) {
+    for (const list of lists) {
       for (const c of list) {
         if (c.r !== undefined) {
           const dx = position.x - c.x;
@@ -479,7 +484,10 @@ function createSign(x, z, label) {
     new THREE.BoxGeometry(3.2, 1.1, 0.18),
     darkWoodMaterial
   );
-  board.position.y = 1.8;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 2.8, 10), cedar);
+  post.position.y = 1.4;
+  sign.add(post);
+  board.position.set(0, 2.12, 0.17);
   sign.add(board);
 
   const canvas = document.createElement('canvas');
@@ -491,7 +499,7 @@ function createSign(x, z, label) {
   context.font = 'bold 42px Georgia';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(label.toUpperCase(), 256, 64);
+  context.fillText(label.toUpperCase(), 256, 64, 486);
 
   const texture = new THREE.CanvasTexture(canvas);
 
@@ -503,11 +511,12 @@ function createSign(x, z, label) {
     })
   );
 
-  lettering.position.set(0, 1.8, 0.105);
+  lettering.position.set(0, 2.12, 0.27);
   sign.add(lettering);
 
   sign.position.set(x, 0, z);
-  village.add(sign);
+  scene.add(sign);
+  addCircleCollider(worldColliders, x, z, 0.35);
 }
 
 function createPlatform(x, z, radius, color = 0x796b58) {
@@ -1056,6 +1065,20 @@ function updateCamera(delta = 1) {
 
   const smoothness = 1 - Math.exp(-8 * delta);
   camera.position.lerp(desiredPosition, smoothness);
+  if (prologue) {
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -9.49, 9.49);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, prologue.start.z - 41.9, prologue.start.z + 6.4);
+    // Keep the camera inside the nave when turning at the two door jambs.
+    const ray = new THREE.Ray(target, camera.position.clone().sub(target).normalize());
+    const hit = new THREE.Vector3();
+    for (const wall of prologue.colliders) {
+      if (wall.maxZ - wall.minZ < 1.2 || wall.minZ > prologue.start.z - 19) continue;
+      const bounds = new THREE.Box3(new THREE.Vector3(wall.minX, 0, wall.minZ), new THREE.Vector3(wall.maxX, 14, wall.maxZ));
+      if (ray.intersectBox(bounds, hit) && hit.distanceTo(target) < camera.position.distanceTo(target)) {
+        camera.position.copy(hit).addScaledVector(ray.direction, -0.22);
+      }
+    }
+  }
 
   camera.lookAt(target);
 }
@@ -2194,22 +2217,8 @@ scene.add(healer);
 function createHealerHouse() {
   const house = new THREE.Group();
 
-  const wall = new THREE.MeshStandardMaterial({
-    color: 0xb9a78b,
-    roughness: 1
-  });
-
-  const roof = new THREE.MeshStandardMaterial({
-    color: 0x394c4c,
-    roughness: 1,
-    flatShading: true
-  });
-
-  const wood = new THREE.MeshStandardMaterial({
-    color: 0x493529,
-    roughness: 1
-  });
-
+  const wall = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0xd9cfb0 });
+  const wood = cedar;
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(9, 5, 8),
     wall
@@ -2218,15 +2227,18 @@ function createHealerHouse() {
   body.position.y = 2.5;
   house.add(body);
 
-  const roofMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(7.2, 3.5, 4),
-    roof
-  );
-
-  roofMesh.position.y = 6.7;
-  roofMesh.rotation.y = Math.PI / 4;
-  house.add(roofMesh);
-
+  const k = kit(house);
+  roof(house, k, 0, 5, 5.9, 5.25, 2.65, 2.1, 0.16, jade);
+  for (const s of [-1,1]) {
+    for (const x of [1, 4.45]) k.cube(cedar, s * x, 2.5, 4, 0.2, 5, 0.3);
+    k.cube(lamp, s * 2.68, 2.6, 4.05, 2.3, 1.85, 0.1);
+    for (let i = -2; i <= 2; i++) k.cube(cedar, s * 2.68 + i * 0.55, 2.6, 4.15, 0.09, 1.93, 0.12);
+    for (const y of [1.7,2.6,3.5]) k.cube(cedar, s * 2.68, y, 4.15, 2.34, 0.09, 0.12);
+  }
+  k.cube(cedar, 0, 4.74, 4.07, 9.45, 0.42, 0.5);
+  k.cube(brass, 0, 3.5, 4.25, 0.78, 0.17, 0.06);
+  k.cube(brass, 0, 3.5, 4.25, 0.17, 0.78, 0.06);
+  k.finish();
   const door = new THREE.Mesh(
     new THREE.BoxGeometry(1.5, 2.6, 0.15),
     wood
@@ -3537,10 +3549,10 @@ const seeded = (() => {
   };
 })();
 
-const shrineStone = new THREE.MeshStandardMaterial({ color: 0x8a867c, roughness: 1, flatShading: true });
-const shrineStoneDark = new THREE.MeshStandardMaterial({ color: 0x5f5c57, roughness: 1, flatShading: true });
-const shrineRed = new THREE.MeshStandardMaterial({ color: 0x9a2a24, roughness: 0.8 });
-const shrinePlaster = new THREE.MeshStandardMaterial({ color: 0xcdbfa3, roughness: 1 });
+const shrineStone = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0xa49f96 });
+const shrineStoneDark = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0x726d65 });
+const shrineRed = new THREE.MeshStandardMaterial({ ...timberMaps, color: 0xad3326, roughness: 0.8 });
+const shrinePlaster = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0xe6d9bf });
 const shrineGold = new THREE.MeshStandardMaterial({
   color: 0xd1a24a, roughness: 0.5, metalness: 0.3, emissive: 0x6a4a12, emissiveIntensity: 0.8
 });
@@ -3662,28 +3674,10 @@ function stoneLantern(x, z) {
   addCircleCollider(worldColliders, x, z, 0.5);
 }
 
+const guardian = carveGuardian(shrineStone, shrineStoneDark, shrineGold);
 function dragonStatue(x, z, rot) {
-  const g = new THREE.Group();
-  mkBox(2.2, 0.6, 2.2, shrineStoneDark, 0, 0.3, 0, g);
-  mkCyl(0.5, 0.65, 2.4, shrineStone, 0, 1.8, 0, 8, g);
-
-  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.22, 6, 12), shrineStone);
-  coil.position.y = 1.2;
-  coil.rotation.x = Math.PI / 2;
-  g.add(coil);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 7), shrineStone);
-  head.position.set(0, 3.3, 0.2);
-  head.scale.set(1, 0.9, 1.3);
-  g.add(head);
-
-  for (const side of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 5), shrineStoneDark);
-    horn.position.set(side * 0.3, 3.8, -0.1);
-    horn.rotation.set(-0.7, 0, side * 0.3);
-    g.add(horn);
-  }
-
+  const g = guardian.clone();
+  mkBox(2.4, 0.6, 2.4, shrineStoneDark, 0, 0.3, 0, g);
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -3748,33 +3742,11 @@ function buildShrineHall() {
   mkBox(15, 0.5, 0.6, shrineRed, 0, 5.4, -161.5);
   mkBox(15, 0.5, 0.6, shrineRed, 0, 5.4, -170.6);
 
-  // Two-tier roof
-  const roof1 = new THREE.Mesh(new THREE.ConeGeometry(11.5, 2.8, 4), roofMaterial);
-  roof1.rotation.y = Math.PI / 4;
-  roof1.position.set(0, 6.8, cz);
-  roof1.castShadow = true;
-  scene.add(roof1);
-
-  mkBox(5.6, 2.2, 5.6, shrinePlaster, 0, 7.7, cz);
-
-  const roof2 = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.4, 4), roofMaterial);
-  roof2.rotation.y = Math.PI / 4;
-  roof2.position.set(0, 10.0, cz);
-  roof2.castShadow = true;
-  scene.add(roof2);
-
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), shrineGold);
-  finial.position.set(0, 11.5, cz);
-  scene.add(finial);
-
+  const pavilion = new THREE.Group();
+  pavilion.position.z = cz;
+  scene.add(pavilion);
+  sanctuary(pavilion);
   makeShrinePlaque('SHENLONG SHRINE', 0, 4.4, -161.15);
-
-  // Hanging lanterns under the eaves
-  [-4, 0, 4].forEach((x) => {
-    const lamp = mkBox(0.5, 0.7, 0.5, warmLightMaterial, x, 4.3, -160.6);
-    shrineAnim.lamps.push(lamp);
-  });
-
   // Altar + dragon crystal
   mkBox(3.6, 1.1, 1.7, shrineStone, 0, 0.75, -168.6);
   addBoxCollider(worldColliders, -1.8, 1.8, -169.5, -167.7);
@@ -4092,30 +4064,7 @@ function buildChiefHall() {
   mkBox(15.6, 0.5, 0.6, shrineRed, 0, 5.6, -5.8, g);
   for (const s of [-1, 1]) mkBox(0.6, 0.5, 9.6, shrineRed, s * 7, 5.6, -1.3, g);
 
-  // Two-tier roof + gold finial
-  const r1geo = new THREE.ConeGeometry(11, 3, 4);
-  r1geo.rotateY(Math.PI / 4);
-  const roof1 = new THREE.Mesh(r1geo, roofMaterial);
-  roof1.scale.set(1, 1, 0.8);
-  roof1.position.set(0, 7.35, -1.3);
-  roof1.castShadow = true;
-  g.add(roof1);
-
-  mkBox(6, 2.4, 4.8, shrinePlaster, 0, 8.0, -1.3, g);
-  mkBox(2, 1, 0.1, warmLightMaterial, 0, 8.0, 1.15, g);
-
-  const r2geo = new THREE.ConeGeometry(5.4, 2.4, 4);
-  r2geo.rotateY(Math.PI / 4);
-  const roof2 = new THREE.Mesh(r2geo, roofMaterial);
-  roof2.scale.set(1, 1, 0.85);
-  roof2.position.set(0, 10.4, -1.3);
-  roof2.castShadow = true;
-  g.add(roof2);
-
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), shrineGold);
-  finial.position.set(0, 11.9, -1.3);
-  g.add(finial);
-
+  sanctuary(g, true);
   makeShrinePlaque('HALL OF RYUJIN', 0, 4.5, 3.75, g);
 
   // Interior: dais, dragon crest, tapestries, warm light
@@ -4162,9 +4111,15 @@ function buildChiefHall() {
 
 }
 
+createSign(5.5, -39, 'DOJO  →');
+createSign(-5.5, -39, '←  HEALER');
+createSign(-6.2, -117.5, '←  RYUJIN');
+createSign(6.3, -137.4, 'EAST FOREST  →');
+createSign(-15.6, -158.5, '←  SUMMIT');
 buildShrine();
 buildForest();
 buildChiefHall();
+const animateRiver = buildPilgrimRoad(scene, terrain, (...bounds) => addBoxCollider(worldColliders, ...bounds));
 flushTrees();
 plantVillage(scene, terrain, seeded, (x, z) => addCircleCollider(worldColliders, x, z, 0.38));
 
@@ -4193,7 +4148,7 @@ summitGroup.visible = false;
 scene.add(summitGroup);
 
 (function buildSummit() {
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x77746c, roughness: 1, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0x999387, roughness: 1 });
 
   // Arena disc + rock column
   mkCyl(SUMMIT.radius, SUMMIT.radius * 0.7, 3, rockMat, SUMMIT.x, SUMMIT.y - 1.5, SUMMIT.z, 40, summitGroup);
@@ -4940,7 +4895,7 @@ function updateRyu(delta) {
   }
 
   // ----- summit world -----
-  player.position.y = summitActive ? SUMMIT.y : terrain.heightAt(player.position.x, player.position.z);
+  player.position.y = summitActive ? SUMMIT.y : floorHeight(player.position.x, player.position.z, terrain);
 
   if (summitActive) {
     const dx = player.position.x - SUMMIT.x;
@@ -5027,6 +4982,89 @@ function updateRyu(delta) {
 // GAME LOOP
 // ============================
 
+const locationLabel = document.querySelector('#hud .location');
+let prologue = createPrologue(scene);
+player.position.copy(prologue.start);
+playerCombatHUD.style.display = 'none';
+const spiritHUD = document.getElementById('dominoHUD');
+spiritHUD.style.display = 'none';
+missionObjective.textContent = prologue.step.task;
+locationLabel.textContent = 'AXIOM ORPHANAGE';
+
+function enterPass() {
+  prologue?.remove();
+  prologue = null;
+  const views = {
+    pass: [0, 52], shrine: [-7.2, -150.4, -0.42], dojo: [48.45, -34.5, -0.14],
+    hall: [-12, -115, Math.PI / 2], market: [0, 4]
+  };
+  const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('view');
+  const [x,z,yaw = 0] = Object.hasOwn(views, preview) ? views[preview] : views.pass;
+  player.position.set(x, floorHeight(x,z,terrain), z);
+  player.rotation.y = Math.PI + yaw;
+  cameraYaw = yaw;
+  cameraPitch = 0.08;
+  updateCamera(1);
+  playerCombatHUD.style.display = '';
+  spiritHUD.style.display = '';
+  missionObjective.textContent = z > 12 ? 'Cross the bridge and find the village guide.' : 'Find the guide at the first market stalls.';
+  locationLabel.textContent = 'SHENLONG PASS';
+  interactionPrompt.style.display = 'none';
+}
+
+// Own the opening's input until the handoff, so a single E cannot also fire a
+// village interaction. Keep movement keyup and camera drag on their usual path.
+window.addEventListener('keydown', event => {
+  if (!gameStarted) {
+    if (!['Enter','KeyP'].includes(event.code)) event.stopImmediatePropagation();
+    return;
+  }
+  if (!prologue || ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
+  event.stopImmediatePropagation();
+  if (event.code !== 'KeyE' || event.repeat) return;
+  if (dialogueOpen) {
+    advanceStory();
+  } else if (prologue.nearby(player.position)) {
+    const step = prologue.step;
+    startStory(step.name, step.lines, () => {
+      const next = prologue.advance();
+      if (next) missionObjective.textContent = next.task;
+      else enterPass();
+    });
+  }
+}, true);
+
+function updateOpening(delta, time, startX, startZ) {
+  resolveCollisions(player.position, PLAYER_RADIUS, [prologue.colliders]);
+  prologue.update(player.position, delta, time, dialogueOpen, storyIndex);
+  const church = player.position.z < prologue.start.z - 19;
+  const district = church ? 'CHURCH OF AXIOM' : 'AXIOM ORPHANAGE';
+  if (locationLabel.textContent !== district) locationLabel.textContent = district;
+  const near = !dialogueOpen && prologue.nearby(player.position);
+  if (near && interactionPrompt.style.display !== 'block') interactionPrompt.textContent = 'E  —  ' + prologue.step.name;
+  interactionPrompt.style.display = near ? 'block' : 'none';
+  const travel = Math.hypot(player.position.x - startX, player.position.z - startZ);
+  updateLocomotion?.(delta, isMoving ? travel : 0);
+  updateCamera(delta);
+  lighting.render(player.position);
+}
+
+function updateLocation() {
+  const { x,z } = player.position;
+  let district = 'SHENLONG PEAK';
+  if (summitActive) district = 'THE SUMMIT';
+  else if (z > 12) district = 'SHENLONG PASS';
+  else if (x > 39 && x < 62 && z < -24 && z > -56) district = 'SHENLONG DOJO';
+  else if (Math.abs(x) < 29 && z < -140) district = 'SHENLONG SHRINE';
+  else if (x > 36 && z < -120) district = 'EAST FOREST';
+  else if (x < -17 && Math.abs(z + 115) < 12) district = 'HALL OF RYUJIN';
+  else if (Math.abs(x) < 22 && z < -13 && z > -51) district = 'LANTERN MARKET';
+  if (locationLabel.textContent !== district) locationLabel.textContent = district;
+  if (z < 12 && missionObjective.textContent === 'Cross the bridge and find the village guide.') {
+    missionObjective.textContent = 'Speak to the guide at the first market stalls.';
+  }
+}
+
 const clock = new THREE.Timer();
 clock.connect(document);
 
@@ -5051,7 +5089,7 @@ function animate() {
 
   const moveDirection = new THREE.Vector3();
 
-  if (!playerRecovering) {
+  if (gameStarted && !playerRecovering && !(prologue && dialogueOpen)) {
     if (keys['KeyW']) moveDirection.add(forward);
     if (keys['KeyS']) moveDirection.sub(forward);
     if (keys['KeyD']) moveDirection.add(right);
@@ -5072,6 +5110,15 @@ function animate() {
     );
   }
 
+  if (prologue) {
+    updateOpening(delta, clock.getElapsed(), startX, startZ);
+    return;
+  }
+  if (!summitActive) {
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -95, 131);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -190, 58);
+  }
+  updateLocation();
   // Solid world: slide along houses, mountains, props and villagers.
   resolveCollisions(player.position, PLAYER_RADIUS);
   resolveAgainstVillagers(player.position, PLAYER_RADIUS);
@@ -5095,6 +5142,7 @@ function animate() {
   updateStory(delta);
   updateRyu(delta);
   const elapsed = clock.getElapsed();
+  animateRiver(elapsed);
   updateVillagers(delta, elapsed);
   poseActor(guide, elapsed, delta);
   poseActor(trainer, elapsed + 0.7, delta);

@@ -171,6 +171,46 @@ function sculptHead(skin) {
   return { head, animate };
 }
 
+// Bake a separate copy of the dragon sculpt into a static carving. The
+// four gate guardians share this geometry without touching Ryu's live rig.
+export function carveGuardian(stone, basalt, gilding) {
+  const statue = new THREE.Group();
+  const { head } = sculptHead(stone);
+  head.position.set(0, 3.38, 0.26);
+  head.scale.setScalar(0.57);
+  head.rotation.x = 0.12;
+  head.updateMatrixWorld(true);
+  head.traverse(part => {
+    if (!part.isMesh) return;
+    const material = part.material;
+    const finish = material === gold ? gilding :
+      [horn, pupil, mouth].includes(material) ? basalt : material === flame ? flame : stone;
+    const geometry = part.geometry;
+    geometry.morphAttributes = {};
+    geometry.applyMatrix4(part.matrixWorld);
+    mesh(statue, geometry, finish);
+  });
+  const coil = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = i / 28, a = 3 * Math.PI * t;
+    const r = 0.94 - 0.45 * t;
+    coil.push([r * Math.sin(a), 0.89 + 1.44 * t, r * Math.cos(a)]);
+    if (i > 4) {
+      const spine = mesh(statue, new THREE.ConeGeometry(0.12, 0.43, 7), basalt,
+        (r + 0.32) * Math.sin(a), 1.14 + 1.44 * t, (r + 0.32) * Math.cos(a));
+      spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+        new THREE.Vector3(Math.sin(a),0.72,Math.cos(a)).normalize());
+    }
+  }
+  coil.push([0,2.88,-0.37],[0,3.37,0.26]);
+  sweep(statue, stone, coil, [0.05,0.28,0.39,0.46,0.47], 18, 116);
+  for (const [y,r,h,finish] of [[0.68,1.24,0.19,stone],[0.79,1.14,0.07,gilding],[1.41,0.53,1.34,basalt]]) {
+    mesh(statue, new THREE.CylinderGeometry(r,r,h,16),finish,0,y,0);
+  }
+  batchParts(statue);
+  return statue;
+}
+
 export function buildDragon(count = 32) {
   const skin = new THREE.MeshStandardMaterial({
     color: 0xad3023, roughness: 0.54, metalness: 0.17, ...scales, emissive: 0xea3210, emissiveIntensity: 0.02

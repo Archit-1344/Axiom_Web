@@ -28,7 +28,7 @@ function noiseLayer(size, cells, random) {
   };
 }
 
-export function createSoilMaps() {
+export function createSoilMaps(pattern = 'soil') {
   const size = 256;
   let seed = 415;
   const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
@@ -40,8 +40,18 @@ export function createSoilMaps() {
   for (let i = 0; i < height.length; i++) {
     const x = i % size, y = Math.floor(i / size);
     const grain = random();
-    const h = layers[0](x, y) * 0.26 + layers[1](x, y) * 0.21
+    let h = layers[0](x, y) * 0.26 + layers[1](x, y) * 0.21
       + layers[2](x, y) * 0.2 + layers[3](x, y) * 0.24 + grain * 0.09;
+    if (pattern === 'cedar') {
+      const fibre = Math.sin(y * Math.PI / 4 + layers[0](x, y) * 13 + h * 2);
+      h = h * 0.75 + 0.16 + 0.09 * fibre;
+    } else if (pattern === 'tile') {
+      const ridge = Math.cos(x * Math.PI / 32);
+      h = h * 0.36 + 0.22 + 0.24 * ridge ** 8 + (y % 64) / 360;
+    } else if (pattern === 'stone') {
+      const vein = Math.abs(layers[1](x, y) - 0.48);
+      h = h * 0.75 + 0.14 - 0.17 * Math.exp(-vein * 45);
+    }
     height[i] = h;
     const tone = Math.min(255, 121 + h * 174 + grain * 27);
     albedo.set([tone, tone, tone, 255], i * 4);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lampMaps } from './surfaces.js';
+import { kit, roof, slate, stoneMaps, timberMaps, brackets, brass, cedar, ink } from './architecture.js';
 
 // ============================================================
 // AXIOM - SHENLONG PEAK TRAINING GROUNDS + MASTER'S HOUSE
@@ -58,12 +59,11 @@ export function createTrainingGrounds({
     new THREE.MeshStandardMaterial({ color, roughness: 1, ...extra });
 
   const mat = {
-    plaster: M(0xd9ccb0),
-    timber: M(0x4a3224),
-    timberLight: M(0x7a5a3e),
-    timberDark: M(0x2a2420),
-    roof: M(0x2d3a45, { flatShading: true }),
-    lacquer: M(0x9a2a24, { roughness: 0.7 }),
+    plaster: M(0xeadfc6, stoneMaps),
+    timber: M(0x57382a, timberMaps),
+    timberLight: M(0x987451, timberMaps),
+    timberDark: M(0x342a25, timberMaps),
+    lacquer: M(0xb53a26, { ...timberMaps, roughness: 0.7 }),
     gold: M(0xd1a24a, { roughness: 0.5, metalness: 0.3, emissive: 0x6a4a12, emissiveIntensity: 0.6 }),
     stone: M(0x80827c, { flatShading: true }),
     stoneDark: M(0x5b5e5b, { flatShading: true }),
@@ -92,17 +92,6 @@ export function createTrainingGrounds({
 
   const cyl = (parent, rt, rb, h, m, x, y, z, seg = 10) =>
     place(parent, new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m), x, y, z);
-
-  // Square/rectangular roof, optionally truncated (k = top size / bottom size).
-  function roofMesh(halfW, halfD, h, k, material) {
-    const g = new THREE.CylinderGeometry(Math.SQRT2 * k, Math.SQRT2, h, 4, 1);
-    g.rotateY(Math.PI / 4); // corners -> axis-aligned rectangle of half-size 1
-    const m = new THREE.Mesh(g, material);
-    m.scale.set(halfW, 1, halfD);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return m;
-  }
 
   // Canvas-lettered wooden sign. Faces +z (and -z when double).
   function makeSign(text, w, h, double = false) {
@@ -428,24 +417,8 @@ export function createTrainingGrounds({
     lattice(H, 1.8, 1.6, -3.5, 3.1, -4.54, Math.PI);
     lattice(H, 1.8, 1.6, 3.5, 3.1, -4.54, Math.PI);
 
-    // Lower skirt roof (truncated hip) - reaches over the porch.
-    const lower = roofMesh(7.2, 6.55, 1.7, 0.55, mat.roof);
-    place(H, lower, 0, WALL_TOP + 0.85, 0.95);
-
-    // Red eave trim + upturned corner tips.
-    box(H, 14.5, 0.28, 0.3, mat.lacquer, 0, WALL_TOP + 0.04, 0.95 + 6.55);
-    box(H, 14.5, 0.28, 0.3, mat.lacquer, 0, WALL_TOP + 0.04, 0.95 - 6.55);
-    box(H, 0.3, 0.28, 13.2, mat.lacquer, 7.2, WALL_TOP + 0.04, 0.95);
-    box(H, 0.3, 0.28, 13.2, mat.lacquer, -7.2, WALL_TOP + 0.04, 0.95);
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 5), mat.timberDark);
-        place(H, tip, sx * 7.25, WALL_TOP + 0.35, 0.95 + sz * 6.6);
-        tip.rotation.z = -sx * 0.55;
-        tip.rotation.x = sz * 0.55;
-      }
-    }
-
+    const k = kit(H);
+    roof(H, k, 0.95, WALL_TOP, 7.65, 6.8, 1.7, 3.78, 3.26, slate);
     // Upper storey.
     const UP_Y = WALL_TOP + 1.7;             // top of skirt roof
     box(H, 7.0, 2.0, 6.0, mat.plaster, 0, UP_Y + 1.0, 0.95);
@@ -465,11 +438,7 @@ export function createTrainingGrounds({
 
     // Upper hip roof + gold finial.
     const UP_EAVE = UP_Y + 2.12;
-    place(H, roofMesh(4.6, 4.1, 1.9, 0, mat.roof), 0, UP_EAVE + 0.95, 0.95);
-    box(H, 9.4, 0.26, 0.3, mat.lacquer, 0, UP_EAVE + 0.02, 0.95 + 4.1);
-    box(H, 9.4, 0.26, 0.3, mat.lacquer, 0, UP_EAVE + 0.02, 0.95 - 4.1);
-    box(H, 0.3, 0.26, 8.5, mat.lacquer, 4.6, UP_EAVE + 0.02, 0.95);
-    box(H, 0.3, 0.26, 8.5, mat.lacquer, -4.6, UP_EAVE + 0.02, 0.95);
+    roof(H, k, 0.95, UP_EAVE, 4.9, 4.31, 1.9, 1.84, 0.16, slate);
     cyl(H, 0.06, 0.12, 0.9, mat.gold, 0, UP_EAVE + 2.3, 0.95, 8);
     place(H, new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat.gold),
       0, UP_EAVE + 2.85, 0.95);
@@ -483,14 +452,22 @@ export function createTrainingGrounds({
       circCol(x, HALL_Z + 6.9, 0.32);
     }
 
-    // Hanging paper lanterns.
-    for (const x of [-1.7, 1.7]) {
-      cyl(H, 0.02, 0.02, 0.5, mat.timberDark, x, 4.6, 6.9, 4);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), mat.glow);
-      lamp.scale.y = 1.3;
-      place(H, lamp, x, 4.0, 6.9).castShadow = false;
+    brackets(k, [-6.2,-3,3,6.2], WALL_TOP, 6.9);
+    for (const s of [-1,1]) {
+      k.pole(ink, s * 2.48, 4.69, 6.9, 0.026, 0.49);
+      k.lantern(s * 2.48, 4, 6.9, 0.87);
+      k.emit(k.ring, brass, s * 0.22, 1.86, 4.72, 0.17, 0.17, 0.35);
+      // Split indigo curtains frame the door and bear the master's crest.
+      k.cube(ink, s * 2.16, 2.64, 4.88, 1.13, 2.4, 0.06);
+      k.emit(k.ring, brass, s * 2.16, 2.66, 4.94, 0.39, 0.39, 0.4);
+      k.emit(k.gem, brass, s * 2.16, 2.66, 4.96, 0.14, 0.31, 0.05);
+      for (const y of [1.56,1.68,3.73]) k.cube(brass, s * 2.16, y, 4.93, 1.13, 0.04, 0.03);
     }
-
+    for (let i = -16; i <= 16; i++) {
+      k.cube(cedar, i * 0.4, 0.106, 6.15, 0.386, 0.04, 2.42);
+      k.cube(ink, i * 0.42, 4.94, 6, 0.13, 0.2, 3.2);
+    }
+    k.finish();
     // Taiko drum on a stand (right side of the porch).
     const drumSkin = M(0xe3d3ad);
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.95, 20), mat.lacquer);

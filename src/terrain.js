@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createSoilMaps } from './surfaces.js';
+import { approachHeight } from './pilgrimRoad.js';
 
 const size = 360;
 const west = -180, north = -240;
@@ -51,6 +52,8 @@ export function createTerrain(scene, forest, trail, distanceToSegment) {
     const clearing = Math.hypot(x - forest.x, z - forest.z) - forest.clearing - 1;
     let edge = Math.min(
       Math.max(ax - 6, Math.abs(z + 80) - 100),
+      distanceToSegment(x, z, 0, 14, 0, 55) - 3.7,
+      distanceToSegment(x, z, 7, -37, 41, -37) - 1.9,
       Math.max(ax - 21, Math.abs(z + 30) - 19),
       distanceToSegment(x, z, -20, -115, -6, -115) - 2, clearing
     );
@@ -68,7 +71,7 @@ export function createTerrain(scene, forest, trail, distanceToSegment) {
     const relief = smooth(edge, 2, 9) * (1 - smooth(forestEdge, 1, 1.45));
     const elevation = hills * fringe * smooth(forestEdge, 1.05, 1.6)
       + relief * (0.68 + 0.48 * Math.sin(x * 0.4 + z * 0.2) + patch * 0.13) - rut * 0.055;
-    position.setY(i, elevation);
+    position.setY(i, z > 14 ? approachHeight(x, z, hills) : elevation);
     uv.setXY(i, x / 5, -z / 5);
     soil.copy(dust).lerp(earth, Math.max(0.5 * rut, 1 - smooth(clearing, -3, 3)));
     color.copy(meadow).lerp(moss, 1 - smooth(forestEdge, 0.85, 1.25))
