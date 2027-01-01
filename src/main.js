@@ -128,7 +128,8 @@ introScreen.innerHTML = `
     You and Max grew up in the care of the Sisters of AXIOM. Today, three villages
     send their seals to the church. Before the sun sets, each of you will know
     which road to take.<br><br>
-    Beyond the pass lies Shenlong Peak, home of the Dragon Emperor.
+    Walk the church aisles or follow the east road to Willowmere before saying goodbye.
+    Press M to see the valley map.
   </div>
   <div id="introControls">
     WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
@@ -1062,24 +1063,11 @@ function updateCamera(delta = 1) {
   desiredPosition.addScaledVector(right, cameraShoulderOffset);
 
   desiredPosition.y += 2.2 + Math.sin(cameraPitch) * cameraDistance;
+  if (prologue && dialogueOpen) prologue.frameResident(player.position,target,desiredPosition);
 
   const smoothness = 1 - Math.exp(-8 * delta);
   camera.position.lerp(desiredPosition, smoothness);
-  if (prologue) {
-    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -9.49, 9.49);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, prologue.start.z - 41.9, prologue.start.z + 6.4);
-    // Keep the camera inside the nave when turning at the two door jambs.
-    const ray = new THREE.Ray(target, camera.position.clone().sub(target).normalize());
-    const hit = new THREE.Vector3();
-    for (const wall of prologue.colliders) {
-      if (wall.maxZ - wall.minZ < 1.2 || wall.minZ > prologue.start.z - 19) continue;
-      const bounds = new THREE.Box3(new THREE.Vector3(wall.minX, 0, wall.minZ), new THREE.Vector3(wall.maxX, 14, wall.maxZ));
-      if (ray.intersectBox(bounds, hit) && hit.distanceTo(target) < camera.position.distanceTo(target)) {
-        camera.position.copy(hit).addScaledVector(ray.direction, -0.22);
-      }
-    }
-  }
-
+  if (prologue) prologue.constrainCamera(camera,target);
   camera.lookAt(target);
 }
 
@@ -4985,6 +4973,17 @@ function updateRyu(delta) {
 const locationLabel = document.querySelector('#hud .location');
 let prologue = createPrologue(scene);
 player.position.copy(prologue.start);
+if (import.meta.env.DEV) {
+  const view=new URLSearchParams(location.search).get('view');
+  const valleyViews={ church:[0,-26,0], village:[98,-49,-Math.PI/2], mill:[112,-99,0],
+    pasture:[179,-41,0], forge:[165,13,0], orchard:[115,25,0], baker:[106,-47.6,0] };
+  if (Object.hasOwn(valleyViews,view)) {
+    const [x,z,yaw]=valleyViews[view];
+    player.position.set(x,0,prologue.origin+z);
+    cameraYaw=yaw;
+    player.rotation.y=Math.PI+yaw;
+  }
+}
 playerCombatHUD.style.display = 'none';
 const spiritHUD = document.getElementById('dominoHUD');
 spiritHUD.style.display = 'none';
@@ -5021,14 +5020,14 @@ window.addEventListener('keydown', event => {
   }
   if (!prologue || ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
   event.stopImmediatePropagation();
-  if (event.code !== 'KeyE' || event.repeat) return;
+  if (event.repeat) return;
+  if ((event.code==='KeyM' || (event.code==='Escape' && prologue.mapOpen)) && !dialogueOpen) prologue.toggleMap();
+  if (event.code !== 'KeyE') return;
   if (dialogueOpen) {
     advanceStory();
-  } else if (prologue.nearby(player.position)) {
-    const step = prologue.step;
-    startStory(step.name, step.lines, () => {
-      const next = prologue.advance();
-      if (next) missionObjective.textContent = next.task;
+  } else {
+    prologue.converse(player.position,startStory,next=>{
+      if (next) missionObjective.textContent=next.task;
       else enterPass();
     });
   }
@@ -5036,12 +5035,14 @@ window.addEventListener('keydown', event => {
 
 function updateOpening(delta, time, startX, startZ) {
   resolveCollisions(player.position, PLAYER_RADIUS, [prologue.colliders]);
-  prologue.update(player.position, delta, time, dialogueOpen, storyIndex);
-  const church = player.position.z < prologue.start.z - 19;
-  const district = church ? 'CHURCH OF AXIOM' : 'AXIOM ORPHANAGE';
+  prologue.update(player.position,delta,time,cameraYaw,storyIndex);
+  const district=prologue.district(player.position);
   if (locationLabel.textContent !== district) locationLabel.textContent = district;
-  const near = !dialogueOpen && prologue.nearby(player.position);
-  if (near && interactionPrompt.style.display !== 'block') interactionPrompt.textContent = 'E  —  ' + prologue.step.name;
+  const near = !dialogueOpen && !prologue.mapOpen && prologue.nearby(player.position);
+  if (near) {
+    const prompt='E  —  '+near.name;
+    if (interactionPrompt.textContent!==prompt) interactionPrompt.textContent=prompt;
+  }
   interactionPrompt.style.display = near ? 'block' : 'none';
   const travel = Math.hypot(player.position.x - startX, player.position.z - startZ);
   updateLocomotion?.(delta, isMoving ? travel : 0);
@@ -5089,7 +5090,7 @@ function animate() {
 
   const moveDirection = new THREE.Vector3();
 
-  if (gameStarted && !playerRecovering && !(prologue && dialogueOpen)) {
+  if (gameStarted && !playerRecovering && !(prologue && (dialogueOpen || prologue.mapOpen))) {
     if (keys['KeyW']) moveDirection.add(forward);
     if (keys['KeyS']) moveDirection.sub(forward);
     if (keys['KeyD']) moveDirection.add(right);

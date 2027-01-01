@@ -57,7 +57,7 @@ export const chiefDef = { name: 'RYUJIN', robe: 0x8a1f1f, accent: 0xd8b04c, prop
 function addPortrait(group, def, child) {
   const elder = ['RYUJIN', 'TRAINING MASTER', 'ELDER'].includes(def.name);
   const feminine = ['HEALER', 'POTTER', 'BAKER', 'SHRINE KEEPER'].includes(def.name) || def.facing < 0;
-  const variant = elder ? 'elder' : feminine ? 'healer' : 'guide';
+  const variant = def.portrait ?? (elder ? 'elder' : feminine ? 'healer' : 'guide');
   const head = portraits.get(variant).clone();
   head.position.set(0, 2.524, 0.006);
   head.scale.setScalar(child ? 1.2 : 1.08);
@@ -77,6 +77,12 @@ function addPortrait(group, def, child) {
         [i * 0.004, -0.41 + Math.abs(i) * 0.013, 0.24]], [0.014, 0.024, 0.014, 0.001], 6, 9);
     }
     batchParts(head);
+  }
+  if (def.cap) {
+    const felt = new THREE.MeshStandardMaterial({ ...silk, color:def.accent, roughness:0.92 });
+    mesh(head,loft([[0.078,0.24,0.24],[0.145,0.255,0.26],[0.24,0.23,0.235],
+      [0.35,0.19,0.19,0.06],[0.39,0.045,0.046,0.12],[0.4,0,0,0.12]],0.018,56),felt);
+    mesh(head,loft([[0.081,0.245,0.25],[0.134,0.258,0.268]],0.004),leather);
   }
   if (def.hat) {
     mesh(head, loft([[0.115, 0.47, 0.47], [0.13, 0.47, 0.47], [0.32, 0.065, 0.065],
@@ -125,6 +131,24 @@ function equipment(group, def, trim) {
       mesh(grip, new THREE.TorusGeometry(0.096, 0.013, 10, 32), gold, 0.472, h + 0.067, 0.15);
       oval(grip, trim, 0.472, h + 0.067, 0.15, 0.047, 0.07, 0.04);
     }
+    batchParts(grip);
+  }
+  if (def.apron) {
+    // A fitted bib, tapered skirt, tool loops and hammered rivets follow the torso rig.
+    const hide=def.prop==='hammer'?leather:trim;
+    mesh(group,loft([[0.93,0.349,0.098,0,0.184],[1.27,0.335,0.099,0,0.173],
+      [1.51,0.276,0.062,0,0.194],[1.87,0.224,0.049,0,0.21],[2,0.198,0.046,0,0.21]],0.014,64),hide);
+    for (const side of [-1,1]) {
+      sweep(group,hide,[[side*0.157,1.98,0.22],[side*0.176,2.16,0.144],
+        [side*0.168,2.23,-0.012],[side*0.144,2.08,-0.17]],[0.027,0.03,0.027,0.017]);
+      for (const y of [1.44,1.96]) oval(group,gold,side*0.142,y,0.256,0.021,0.021,0.015);
+    }
+    mesh(group,loft([[1.12,0.137,0.037],[1.15,0.17,0.052],[1.31,0.165,0.061]],0.005),hide,0,0,0.254);
+  }
+  if (def.prop === 'hammer') {
+    mesh(grip,new THREE.CylinderGeometry(0.031,0.045,0.69,16),leather,0.48,1.22,0.16);
+    mesh(grip,new THREE.BoxGeometry(0.18,0.17,0.43),steel,0.48,1.54,0.16);
+    mesh(grip,new THREE.BoxGeometry(0.19,0.18,0.075),gold,0.48,1.54,0.16);
     batchParts(grip);
   }
   if (def.prop === 'basket') {
@@ -207,7 +231,8 @@ export function buildVillager(def) {
   }
   batchParts(group);
   bindActor(group, { head, arms, legs, grip });
-  group.scale.setScalar(def.scale ?? 1);
+  const scale = def.scale ?? 1;
+  group.scale.set(scale*(def.build ?? 1),scale,scale);
   group.rotation.y = def.facing ?? 0;
   return { group };
 }

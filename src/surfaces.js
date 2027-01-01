@@ -48,6 +48,13 @@ export function createSoilMaps(pattern = 'soil') {
     } else if (pattern === 'tile') {
       const ridge = Math.cos(x * Math.PI / 32);
       h = h * 0.36 + 0.22 + 0.24 * ridge ** 8 + (y % 64) / 360;
+    } else if (pattern === 'ashlar') {
+      const row = Math.floor(y / 32);
+      const u = (x + (row % 2) * 32) % 64, v = y % 32;
+      const bevel = THREE.MathUtils.smoothstep(Math.min(u, 64-u, v, 32-v) + grain * 0.9, 0.5, 3.5);
+      h = 0.09 + h * 0.41 + bevel * (0.27 + 0.12 * Math.sin(row * 22 + Math.floor((x + (row % 2) * 32) / 64) % 4));
+    } else if (pattern === 'thatch') {
+      h = h * 0.52 + 0.18 + 0.15 * Math.sin(x * Math.PI / 2 + layers[1](x,y) * 4) + (y % 64) / 320;
     } else if (pattern === 'stone') {
       const vein = Math.abs(layers[1](x, y) - 0.48);
       h = h * 0.75 + 0.14 - 0.17 * Math.exp(-vein * 45);
