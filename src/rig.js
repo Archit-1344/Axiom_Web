@@ -102,11 +102,14 @@ function plantFoot({ hip, knee, ankle }, travel, lift, drop) {
 }
 
 // Distance drives the gait, so pausing at a waypoint or collision stops the feet.
-export function poseActor(group, time, delta, distance = 0) {
+export function poseActor(group, time, delta, distance = 0, hero = false) {
   const rig = rigs.get(group);
   const { pelvis, spine, chest, neck, chains, grip, imp, height } = rig;
-  const stepLength = imp ? 0.55 : 0.925;
-  const stride = 2 * stepLength * group.scale.x;
+  const speed = distance / Math.max(delta, 0.001);
+  rig.run = damp(rig.run || 0, hero ? smoothstep(speed, 2.4, 5.6) : 0, 12, delta);
+  const run = rig.run;
+  const stepLength = imp ? 0.55 : 0.925 + run * 0.68;
+  const stride = 2 * stepLength * (hero ? group.scale.z : group.scale.x);
   rig.phase = (rig.phase + distance / stride) % 1;
   rig.blend = damp(rig.blend, distance > 0.0001 ? 1 : 0, 11, delta);
   const move = rig.blend;
@@ -115,9 +118,9 @@ export function poseActor(group, time, delta, distance = 0) {
   const sway = Math.sin(phase) * move;
   pelvis.position.x = 0.03 * sway + 0.009 * Math.sin(time * 0.9) * (1 - move);
   const drop = (imp ? 0.018 : 0.012 + 0.085 * Math.cos(phase) ** 2) * move;
-  pelvis.position.y = height - drop;
+  pelvis.position.y = height - drop - (hero ? 0.055 + 0.065 * run * move : 0);
   pelvis.rotation.y = 0.086 * Math.cos(phase) * move;
-  spine.rotation.x = 0.017 * breath + 0.045 * move;
+  spine.rotation.x = 0.017 * breath + 0.045 * move + 0.24 * run * move;
   spine.rotation.z = -0.024 * sway + 0.012 * Math.sin(time * 0.82);
   chest.rotation.y = -0.155 * Math.cos(phase) * move + 0.024 * Math.sin(time * 0.78);
   chest.scale.set(1 + 0.012 * breath, 1 + 0.014 * breath, 1 + 0.029 * breath);
@@ -130,11 +133,34 @@ export function poseActor(group, time, delta, distance = 0) {
     const swing = Math.max(0, 2 * t - 1);
     const lift = Math.sin(Math.PI * swing) ** 2;
     const travel = (0.25 - t + smoothstep(swing, 0, 1)) * 4;
-    const armSwing = grip && i === 1 ? 0.07 : 0.39;
+    const armSwing = grip && i === 1 ? 0.07 : 0.39 + run * 0.32;
     shoulder.rotation.x = armSwing * travel * move + 0.04 + 0.026 * breath;
     shoulder.rotation.z = (i ? 1 : -1) * (0.015 * breath + 0.02 * move);
-    elbow.rotation.x = -0.085 - 0.021 * breath - 0.15 * move * (1 + travel);
+    elbow.rotation.x = -0.085 - run * 0.96 - 0.021 * breath - 0.15 * move * (1 + travel);
     wrist.rotation.x = grip && i === 1 ? -shoulder.rotation.x - elbow.rotation.x : 0.04 * travel * move;
+    if (hero) {
+      // Short ground contact leaves both feet airborne between running steps.
+      const stance = 0.5 - 0.225 * run;
+      const flight = Math.max(0, (t - stance) / (1 - stance));
+      const reach = stepLength * stance;
+      const forward = reach - 2 * stepLength * (t - smoothstep(flight, 0, 1));
+      const target = new THREE.Vector3(chain.hip.position.x, 0.11, forward * move);
+      target.y += Math.sin(Math.PI * flight) ** 2 * (0.17 + run * 0.39) * move;
+      group.localToWorld(target);
+      if (t >= stance || !distance || !chain.anchor || chain.anchor.distanceTo(target) > 0.58) {
+        chain.anchor = null;
+      } else {
+        target.copy(chain.anchor);
+      }
+      if (t < stance && distance && !chain.anchor) chain.anchor = target.clone();
+      const local = pelvis.worldToLocal(target).sub(chain.hip.position);
+      chain.hip.rotation.order = 'ZXY';
+      chain.hip.rotation.z = Math.atan2(local.x, -local.y);
+      plantFoot(chain, local.z, 0, 1.26 - Math.hypot(local.x, local.y));
+      chain.ankle.rotation.z = -chain.hip.rotation.z;
+      chain.ankle.rotation.x += flight * (1 - flight) * run * 2;
+      return;
+    }
     plantFoot(chain, travel * stepLength * 0.5 * move, lift * (imp ? 0.088 : 0.13) * move, drop);
   });
 }

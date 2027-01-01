@@ -1,3 +1,5 @@
+import {marketLane,reflect,cafe} from './market.js';
+import {shell} from './doors.js';
 import * as THREE from 'three';
 import {kit,cedar,stone,brass,slate,jade,lamp,ink,stoneMaps,point} from './architecture.js';
 import {createSoilMaps} from './surfaces.js';
@@ -49,6 +51,8 @@ function landscape(root,k,block,id){
       new THREE.MeshStandardMaterial({color:0x237e8c,roughness:0.21,metalness:0.32}));
     water.position.y=-0.34;
     root.add(water);
+    reflect(root,330,330,-0.33,0,true);
+    marketLane(root,k,block);
     // An inlet cuts across the southern market. Leave the planked bridge open.
     block(-23,3,40,7.5,1.1);
     block(4.25,3,2.5,7.5,1.1);
@@ -96,13 +100,16 @@ function landscape(root,k,block,id){
       [[30,27],[15,30],[31,9],[30,-24],[16,-28],[33,-38]];
     for(const [u,z] of houses){
       const x=s*u;
-      block(x,z,10.2,8,6);
-      k.cube(stone,x,0.44,z,10.6,0.96,8.5);
-      k.cube(plaster,x,3.05,z,10,4.8,8);
-      k.cube(cedar,x,1.87,z+4.09,2,3.58,0.28);
+      const home=new THREE.Group();
+      home.position.set(x,0,z);
+      root.add(home);
+      const isCafe=coast && u===28 && z===16;
+      const localBlock=(u,v,w,d,h=5.45)=>block(x+u,z+v,w,d,h);
+      shell(home,10,8,5.45,2.4,plaster,localBlock,isCafe);
+      if(isCafe)cafe(home,localBlock);
       for(const a of [-1,1]){
         k.cube(cedar,x+a*4.93,2.88,z+4,0.29,5.77,0.49);
-        k.cube(lamp,x+a*3,2.92,z+4.06,1.42,1.91,0.14);
+        if(!isCafe)k.cube(lamp,x+a*3,2.92,z+4.06,1.42,1.91,0.14);
         k.cube(cedar,x+a*3,2.96,z+4.17,0.14,2.01,0.13);
         k.cube(cedar,x+a*3,2.92,z+4.17,1.54,0.14,0.13);
         k.cube(coast?jade:slate,x+a*3,coast?6.25:7.1,z,coast?6.54:7.74,0.47,10.7,[0,0,-a*(coast?0.28:0.66)]);

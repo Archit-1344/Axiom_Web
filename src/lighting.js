@@ -1,3 +1,4 @@
+import {wetSurfaces} from './market.js';
 import * as THREE from 'three';
 import { createClimate } from './climate.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -48,10 +49,30 @@ const scatterFragment = `
 const gradeFragment = `
   varying vec2 vUv;
   uniform sampler2D beauty, scatter, depthMap;
-  uniform mat4 inverseProjection;
+  uniform mat4 inverseProjection, cameraWorld, previousVP;
+  uniform float focusDistance;
   void main() {
     vec3 color = texture(beauty, vUv).rgb;
     vec4 view = inverseProjection * vec4(vUv * 2. - 1., texture(depthMap, vUv).r * 2. - 1., 1.);
+    vec4 oldClip=previousVP*cameraWorld*vec4(view.xyz/view.w,1.);
+    vec2 velocity=vUv-(oldClip.xy/max(.001,oldClip.w)*.5+.5);
+    float speed=length(velocity);
+    velocity*=speed>.12 ? 0. : min(.38,.009/max(speed,.0001));
+    float radius=min(8.,float(textureSize(beauty,0).y)*.008)*smoothstep(focusDistance+3.,focusDistance+32.,-view.z/view.w);
+    vec2 texel=1./vec2(textureSize(beauty,0));
+    if(radius>.4 || speed>.001){
+      float sum=1.;
+      for(int i=0;i<16;i++){
+        float u=(float(i)+.5)/16.;
+        float angle=2.399963*float(i);
+        vec2 uv=vUv+velocity*(u-.5)+texel*radius*sqrt(u)*vec2(cos(angle),sin(angle));
+        vec3 sampleColor=texture(beauty,uv).rgb;
+        float w=1.+min(3.,max(sampleColor.r,sampleColor.g))*radius*.12;
+        color+=sampleColor*w;
+        sum+=w;
+      }
+      color/=sum;
+    }
     float distanceRatio = min(length(view.xyz / view.w) / 48., 1.);
     vec2 rays = texture(scatter, vUv).rg;
     // Suppress light leaking over foreground silhouettes during upsampling.
@@ -132,6 +153,7 @@ export function createLighting(renderer, scene, camera) {
   const antialias = new ShaderPass(FXAAShader);
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.53, 0.38, 1.12);
   const uniforms = {
+    previousVP:{value:new THREE.Matrix4()},focusDistance:{value:8},
     beauty: { value: smoothed.texture }, scatter: { value: scatter.texture },
     depthMap: { value: frame.depthTexture }, sunDepth: { value: null },
     inverseProjection: { value: camera.projectionMatrixInverse },
@@ -161,6 +183,8 @@ export function createLighting(renderer, scene, camera) {
   resize();
 
   function render(focus) {
+    wetSurfaces(frame,climate.raining,hdr);
+    uniforms.focusDistance.value=camera.position.distanceTo(focus);
     sky.position.copy(camera.position);
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDirection, 75);
@@ -177,6 +201,7 @@ export function createLighting(renderer, scene, camera) {
     antialias.render(renderer, smoothed, frame);
     renderer.setRenderTarget(null);
     grade.render(renderer);
+    uniforms.previousVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   }
   const climate=createClimate(scene,sun,ambient,sky,sunDirection,uniforms);
   return { render, resize, climate };

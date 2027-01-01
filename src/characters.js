@@ -1,3 +1,4 @@
+import {addCaelHair} from './caelHair.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { batchParts, gold, leather, loft, mesh, oval, pores, silk, steel, sweep } from './modeling.js';
@@ -90,20 +91,31 @@ function addPortrait(group, def, child) {
   }
   if(def.hero || def.name==='SISTER') head.getObjectByName('Hair').visible=false;
   if(def.hero){
-    head.scale.set(1.13,1.08,1.15);
+    head.scale.set(1.26,1.06,1.14);
     head.position.y=2.49;
-    const hair=new THREE.MeshStandardMaterial({...silk,color:0x10121b,roughness:0.54});
-    const locks=new THREE.Group();
-    head.add(locks);
-    oval(locks,hair,0,0.138,-0.022,0.223,0.227,0.239);
-    oval(locks,hair,0,0.012,-0.151,0.195,0.196,0.122);
-    for(let i=0;i<34;i++){
-      const a=i*2*Math.PI/34,x=Math.sin(a),z=Math.cos(a),fall=0.23*Math.max(0,z)**2;
-      sweep(locks,hair,[[0.03,0.301,-0.02],[x*0.143,0.298,z*0.146],
-        [x*0.213,0.165,z*0.218],[x*0.242-0.06,-0.169+fall+0.047*Math.sin(i*4),z*0.255]],
-        [0.039,0.067,0.052,0.001],12,20);
+    addCaelHair(head);
+    head.getObjectByName('Eye').visible=false;
+    head.getObjectByName('Brow').visible=false;
+    const dark=new THREE.MeshStandardMaterial({color:0x201816,roughness:0.58});
+    const ivory=new THREE.MeshStandardMaterial({color:0xfff5e6});
+    const glint=new THREE.MeshBasicMaterial({color:0xffffff});
+    const eyes=new THREE.Group();
+    eyes.position.y=-0.014;
+    head.add(eyes);
+    faces.get(group).eyes=eyes;
+    for(const side of [-1,1]){
+      const eye=new THREE.Group();
+      eye.position.set(side*0.056,0,0.182);
+      eye.rotation.y=side*0.19;
+      eyes.add(eye);
+      oval(eye,ivory,0,0,0,0.032,0.016,0.01);
+      oval(eye,dark,0,0,0.008,0.014,0.015,0.005);
+      oval(eye,glint,-0.005,0.005,0.013,0.0038,0.0038,0.002);
+      sweep(eye,dark,[[-side*0.032,0,0],[-side*0.011,0.014,0.01],
+        [side*0.014,0.015,0.009],[side*0.037,0.011,0]],[0.001,0.003,0.004,0.001]);
+      sweep(head,dark,[[side*0.019,0.013,0.196],[side*0.051,0.024,0.193],
+        [side*0.079,0.028,0.182],[side*0.101,0.021,0.162]],[0.004,0.006,0.005,0.001]);
     }
-    batchParts(locks);
   }
   if(def.name==='SISTER'){
     const veil=new THREE.MeshStandardMaterial({...silk,color:0x141828,side:THREE.DoubleSide});
@@ -138,6 +150,7 @@ export function animateFace(group, time, speaking) {
   const blink = Math.max(0, 1 - Math.abs((t % 3.9) - 0.12) / 0.095);
   const { morphTargetInfluences: weights, morphTargetDictionary: names } = face.skin;
   weights[names.Blink] = blink;
+  if(face.eyes)face.eyes.scale.y=1-0.98*blink;
   weights[names.Speak] = speaking ? 0.12 + 0.72 * Math.abs(Math.sin(10 * t) * Math.cos(3.1 * t)) : 0;
   face.head.rotation.x = 0.025 * Math.sin(1.8 * t) + (speaking ? 0.052 * Math.sin(4 * t) : 0);
   face.head.rotation.y = 0.06 * Math.sin(0.78 * t);
@@ -212,7 +225,8 @@ export function buildVillager(def) {
   const robe = new THREE.MeshStandardMaterial({ ...silk, color: def.robe, roughness: 0.86 });
   const trim = new THREE.MeshStandardMaterial({ ...silk, color: def.accent, roughness: 0.67 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xb97c5b, roughness: 0.68 });
-  const trousers = new THREE.MeshStandardMaterial({ color: 0x292933, ...silk });
+  const trousers = new THREE.MeshStandardMaterial({ color: def.hero ? 0x342e29 : 0x292933, ...silk });
+  const shirt = def.hero ? new THREE.MeshStandardMaterial({...silk,color:0xe5cda4}) : robe;
   group.name = def.name;
   const head = addPortrait(group, def, child);
   if(nun){
@@ -222,8 +236,28 @@ export function buildVillager(def) {
     mesh(group,new THREE.BoxGeometry(0.16,0.03,0.035),gold,0,1.898,0.265);
   }
   if(def.hero){
-    mesh(group,loft([[1.95,0.39,0.268],[2.1,0.44,0.25],[2.245,0.247,0.205],[2.29,0.177,0.172]],0.036,96),trim);
-    sweep(group,leather,[[-0.24,2.18,0.194],[-0.15,1.97,0.26],[0.12,1.67,0.19],[0.26,1.48,0.124]],[0.045,0.041,0.041,0.042]);
+    mesh(group,loft([[2.015,0.475,0.264],[2.11,0.44,0.25],[2.205,0.299,0.215],[2.265,0.193,0.164]],0.036,96),trim);
+    // Linen inset, crossed ties and the leather bandolier follow the torso bones.
+    mesh(group,loft([[1.07,0.119,0.049,0,0.218],[1.45,0.091,0.035,0,0.182],
+      [1.7,0.083,0.038,0,0.18],[1.94,0.08,0.047,0,0.215],[2.04,0.1,0.03,0,0.25]]),shirt);
+    for(const side of [-1,1]){
+      for(const y of [1.82,1.89]){
+        sweep(group,leather,[[side*0.052,y,0.248],[0,y+0.034,0.266],[-side*0.052,y+0.068,0.265]],
+          [0.008,0.009,0.008]);
+      }
+      for(const y of [1.62,1.75,1.87]){
+        const z=y<1.8?0.188:0.218;
+        oval(group,leather,side*0.112,y,z,0.048,0.018,0.024);
+        oval(group,gold,side*0.127,y,z+0.022,0.009,0.009,0.006);
+      }
+    }
+    sweep(group,leather,[[-0.26,2.125,0.184],[-0.17,1.96,0.252],[0,1.715,0.235],
+      [0.18,1.49,0.2],[0.297,1.36,0.145]],[0.047,0.039,0.038,0.04,0.042]);
+    mesh(group,new THREE.TorusGeometry(0.061,0.012,8,32),gold,0.153,2.088,0.254);
+    oval(group,gold,0.153,2.088,0.256,0.079,0.01,0.012);
+    oval(group,leather,0.315,1.264,0.113,0.159,0.19,0.105);
+    oval(group,trim,0.315,1.317,0.187,0.154,0.096,0.047);
+    oval(group,leather,-0.302,1.373,0.092,0.102,0.118,0.093);
     oval(group,leather,0.28,1.38,0.146,0.127,0.134,0.08);
     oval(group,gold,0.28,1.415,0.225,0.024,0.024,0.011);
     mesh(group,loft([[1.02,0.368,0.271],[1.24,0.333,0.231],[1.455,0.295,0.213]],0.035,90),robe);
@@ -255,7 +289,11 @@ export function buildVillager(def) {
     arms.push(arm);
     mesh(arm, loft([[-0.84, 0.095, 0.108, 0, 0.076], [-0.77, 0.117, 0.118, 0, 0.065],
       [-0.56, 0.143, 0.146, 0, 0.022], [-0.47, 0.137, 0.164], [-0.398, 0.148, 0.15],
-      [-0.21, 0.13, 0.14], [-0.02, 0.146, 0.152], [0.07, 0.106, 0.122], [0.116, 0, 0]], 0.05), robe);
+      [-0.21, 0.13, 0.14], [-0.02, 0.146, 0.152], [0.07, 0.106, 0.122], [0.116, 0, 0]], 0.05), shirt);
+    if(def.hero){
+      mesh(arm,loft([[-0.846,0.117,0.123,0,0.073],[-0.64,0.15,0.159,0,0.04]]),leather);
+      oval(arm,leather,0,0.014,0,0.168,0.134,0.173);
+    }
     mesh(arm, loft([[-0.862, 0.106, 0.119], [-0.778, 0.13, 0.137]]), trim, 0, 0, 0.071);
     hand(arm, skin, s);
     if (armored) {
@@ -280,6 +318,13 @@ export function buildVillager(def) {
     if(!def.hero && !nun) mesh(leg, loft([[-0.797, 0.17, 0.206], [-0.74, 0.173, 0.21]], 0.06, 56), trim);
     mesh(leg, loft([[-1.3, 0.088, 0.101], [-1.13, 0.085, 0.106], [-0.94, 0.112, 0.125],
       [-0.924, 0.118, 0.13]]), leather);
+    if(def.hero){
+      mesh(leg,loft([[-0.99,0.124,0.138],[-0.88,0.138,0.155]]),leather);
+      for(const turn of [-1,1]){
+        mesh(leg,new THREE.TorusGeometry(0.109,0.015,8,32),trim,0,-1.091,0)
+          .rotation.set(Math.PI/2,turn*0.49,0);
+      }
+    }
     oval(leg, leather, 0, -1.28, 0.066, 0.106, 0.089, 0.193);
     oval(leg, steel, 0, -1.337, 0.068, 0.111, 0.032, 0.204);
     batchParts(leg);

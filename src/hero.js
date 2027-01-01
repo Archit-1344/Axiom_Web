@@ -1,13 +1,15 @@
+import {travelGear} from './travelGear.js';
 import * as THREE from 'three';
 import {buildVillager,animateFace} from './characters.js';
 import {poseActor} from './rig.js';
 import {mesh,loft,leather,steel,gold,silk} from './modeling.js';
 
 export function createHero(root,p) {
-  const {group}=buildVillager({name:'CAEL',hero:true,portrait:'guide',robe:0x997d55,accent:0x314f57,scale:0.845,build:0.93});
+  const {group}=buildVillager({name:'CAEL',hero:true,portrait:'guide',robe:0x535034,accent:0x514133,scale:0.845,build:0.93});
   root.add(group);
   const joint=name=>group.getObjectByName(name);
   const hand=joint('Wrist.L'),arm=joint('Shoulder.L'), chest=joint('ChestJoint');
+  const gear=travelGear(root,chest,joint);
   const blade=new THREE.Group();
   blade.position.set(0.023,-0.106,0.061);
   hand.add(blade);
@@ -29,9 +31,10 @@ export function createHero(root,p) {
   function play(kind,seconds){
     action=kind;duration=remaining=seconds;
   }
-  function update(dt,distance,guard){
+  function update(dt,distance,guard,rain){
     t+=dt;
-    poseActor(group,t,dt,distance);
+    poseActor(group,t,dt,distance,true);
+    gear(dt,t,distance, rain && !guard && remaining<=0);
     animateFace(group,t,false);
     aura.visible=p.shield>0 || p.rush>0;
     aura.rotation.y=t*0.74;

@@ -1,3 +1,4 @@
+import {doorway} from './doors.js';
 import * as THREE from 'three';
 import {kit,stone,cedar,slate,ink,brass,lamp,jade,point,stoneMaps} from './architecture.js';
 import {buildVillager,animateFace} from './characters.js';
@@ -21,6 +22,7 @@ export function buildForge(root,x,z,style,block){
     k.cube(stone,x+u,0.41,z+v,w+0.09,0.88,d+0.09);
     block(x+u,z+v,w,d,4.7);
   }
+  doorway(root,x,z+5.55,4.4,4.62,0,10.55,12);
   wall(0,-5,12,0.36);
   k.cube(stone,x,-0.19,z,12,0.41,10);
   for(let i=-5;i<=5;i++) k.cube(ink,x+i,0.022,z,0.031,0.012,10);

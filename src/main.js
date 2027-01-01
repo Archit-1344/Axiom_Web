@@ -1,3 +1,4 @@
+import {doorway,shell,updateDoors,toggleDoor,indoorCamera} from './doors.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
@@ -44,7 +45,7 @@ const renderer = new THREE.WebGLRenderer();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 0.95;
 
 document.getElementById('game').appendChild(renderer.domElement);
@@ -953,7 +954,7 @@ const rpg=createProgression((...args)=>{
   updateCombatHUD();
 });
 const hero=createHero(player,rpg);
-function updateLocomotion(dt,distance){hero.update(dt,distance,isGuarding());}
+function updateLocomotion(dt,distance){hero.update(dt,distance,isGuarding(),lighting.climate.raining);}
 document.getElementById('loading').classList.add('hidden');
 
 // ============================
@@ -1080,6 +1081,7 @@ function updateCamera(delta = 1) {
         ray.at(Math.max(0.25,hit.distanceTo(target)-0.18),camera.position);
     }
   }
+  if(!prologue)indoorCamera(camera.position);
   camera.lookAt(target);
 }
 
@@ -1188,7 +1190,6 @@ const villageAssetLoader = new GLTFLoader();
 const villageModels = {};
 
 const villageModelFiles = {
-  house: 'House_4x5.gltf',
   gate: 'ToriGate.gltf',
   roadCorner: 'Road_Corner_Open.gltf',
   roadCross: 'Road_Cross.gltf',
@@ -1273,51 +1274,26 @@ function placeVillageModel(name, x, y, z, scale = 1, rotation = 0) {
 
 // Create a house with consistent size and correct ground placement.
 function placeHouse(x, z, rotation = 0, size = 9) {
-  const original = villageModels.house;
-
-  if (!original) {
-    console.warn('House model has not loaded.');
-    return;
-  }
-
-  const house = original.clone();
-
-  house.rotation.y = rotation;
-  house.scale.setScalar(1);
-
-  house.updateMatrixWorld(true);
-
-  // Measure the actual model dimensions.
-  const bounds = new THREE.Box3().setFromObject(house);
-  const dimensions = new THREE.Vector3();
-  bounds.getSize(dimensions);
-
-  const footprint = Math.max(dimensions.x, dimensions.z);
-
-  if (footprint > 0) {
-    house.scale.setScalar(size / footprint);
-  }
-
-  house.updateMatrixWorld(true);
-
-  // Place the bottom of the house exactly on the ground.
-  const finalBounds = new THREE.Box3().setFromObject(house);
-
-  house.position.set(
-    x,
-    -finalBounds.min.y,
-    z
-  );
-
-  house.traverse((object) => {
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-    }
-  });
-
+  const house=new THREE.Group();
+  house.position.set(x,0,z);
+  house.rotation.y=rotation;
   villageModelsGroup.add(house);
-  registerModelCollider(house, 'box');
+  const c=Math.cos(rotation),sn=Math.sin(rotation);
+  shell(house,size*0.83,size*0.75,4,2.2,wallMaterial,(u,v,w,d)=>{
+    const cx=x+c*u+sn*v,cz=z-sn*u+c*v;
+    const dx=(Math.abs(c*w)+Math.abs(sn*d))/2;
+    const dz=(Math.abs(sn*w)+Math.abs(c*d))/2;
+    addBoxCollider(villageColliders,cx-dx,cx+dx,cz-dz,cz+dz);
+  });
+  const k=kit(house);
+  roof(house,k,0,4,size*0.51,size*0.46,2.2,1.85,0.18,jade);
+  for(const side of [-1,1]){
+    k.lantern(side*1.65,3.14,size*0.375+0.62,0.66);
+    k.cube(cedar,side*size*0.404,2,size*0.375,0.32,4,0.4);
+    k.cube(lamp,side*size*0.285,2.1,size*0.375+0.14,1.45,1.42,0.06);
+    for(const i of [-1,0,1]) k.cube(cedar,side*size*0.285+i*0.7,2.1,size*0.375+0.2,0.09,1.58,0.1);
+  }
+  k.finish();
   return house;
 }
 
@@ -1411,7 +1387,7 @@ function addVillageDetails() {
   ];
 
   clutter.forEach(([name, x, z]) => {
-    placeVillageModel(name, x, 0, z, 1.2, Math.random() * Math.PI);
+    placeVillageModel(name, x, 0, z+2.3, 1.2, Math.random() * Math.PI);
   });
 
   // A few more trees.
@@ -2242,14 +2218,8 @@ function createHealerHouse() {
   const house = new THREE.Group();
 
   const wall = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0xd9cfb0 });
-  const wood = cedar;
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(9, 5, 8),
-    wall
-  );
-
-  body.position.y = 2.5;
-  house.add(body);
+  shell(house,9,8,5,1.85,wall,(x,z,w,d)=>
+    addBoxCollider(worldColliders,x-25-w/2,x-25+w/2,z-39-d/2,z-39+d/2));
 
   const k = kit(house);
   roof(house, k, 0, 5, 5.9, 5.25, 2.65, 2.1, 0.16, jade);
@@ -2263,13 +2233,7 @@ function createHealerHouse() {
   k.cube(brass, 0, 3.5, 4.25, 0.78, 0.17, 0.06);
   k.cube(brass, 0, 3.5, 4.25, 0.17, 0.78, 0.06);
   k.finish();
-  const door = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 2.6, 0.15),
-    wood
-  );
 
-  door.position.set(0, 1.3, 4.08);
-  house.add(door);
 
   // Glowing healer sign
   const signMaterial = new THREE.MeshStandardMaterial({
@@ -2297,8 +2261,6 @@ function createHealerHouse() {
 
   scene.add(house);
 
-  // Solid footprint (the body is 9x8, with a little padding for the roof).
-  addBoxCollider(worldColliders, -30, -20, -43.5, -34.5);
 }
 
 createHealerHouse();
@@ -4073,6 +4035,11 @@ function buildChiefHall() {
     lBox(Math.min(s * 6.7, s * 7.3), Math.max(s * 6.7, s * 7.3), -6, 3.4);
   }
 
+  doorway(g,0,3.9,6.3,5.3,0,9.5,14);
+  for(const side of [-1,1]){
+    mkBox(3.5,5,0.34,shrinePlaster,side*5.25,2.7,3.4,g);
+    lBox(side*5.25-1.75,side*5.25+1.75,3.23,3.57);
+  }
   // Pillars + beams
   [-7, -3.5, 3.5, 7].forEach((x) => {
     mkCyl(0.55, 0.6, 0.35, shrineStoneDark, x, 0.38, 3.4, 10, g);
@@ -5233,6 +5200,7 @@ window.addEventListener('keydown', event => {
     if(!event.repeat)folio.key(code);
     return;
   }
+  if(code==='KeyO' && !event.repeat && !dialogueOpen && !prologue?.mapOpen && journal.style.display!=='block')toggleDoor();
   if(['KeyK','KeyI','Escape'].includes(code)&&profileState().allowed){
     event.stopImmediatePropagation();
     if(!event.repeat)folio.open(code==='KeyI'?2:0);
@@ -5324,6 +5292,7 @@ function updateLocation() {
 const clock = new THREE.Timer();
 clock.connect(document);
 
+let indoors=false;
 function animate() {
   requestAnimationFrame(animate);
 
@@ -5333,7 +5302,7 @@ function animate() {
   if(folio.active || (!prologue && journal.style.display==='block'))return;
   const reading=prologue && (prologue.mapOpen || journal.style.display==='block');
   lighting.climate.update(gameStarted && !dialogueOpen && !reading ? delta : 0,
-    player.position,prologue?.sheltered ?? frontier?.inside(player.position) ?? false,summitActive,gameStarted);
+    player.position,prologue?.sheltered ?? indoors,summitActive,gameStarted);
   if(!prologue)updateSkills(delta);
   const startX = player.position.x, startZ = player.position.z;
 
@@ -5375,6 +5344,7 @@ function animate() {
     );
   }
 
+  indoors=updateDoors(player.position,delta,gameStarted && !reading && !dialogueOpen && !playerRecovering,startX,startZ);
   if (prologue) {
     updateOpening(delta, clock.getElapsed(), startX, startZ);
     return;

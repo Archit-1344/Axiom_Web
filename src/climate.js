@@ -1,3 +1,4 @@
+import {lanterns} from './architecture.js';
 import * as THREE from 'three';
 
 const phases=['Clear','Cloudy','Rain','Mist','Clear','Mist','Cloudy','Rain','Cloudy'];
@@ -28,6 +29,27 @@ export function createClimate(scene, sun, ambient, sky, direction, shafts) {
   const rain=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({
     color:0xcce7ff,transparent:true,depthWrite:false,opacity:0.42
   }));
+  const lights=Array.from({length:12},()=>new THREE.Vector3());
+  const world=new THREE.Vector3();
+  rain.material.onBeforeCompile=shader=>{
+    shader.uniforms.lamps={value:lights};
+    shader.vertexShader='uniform vec3 lamps[12]; varying float scatter;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+      scatter=0.;
+      for(int i=0;i<12;i++){
+        vec3 l=lamps[i]-p;
+        float falloff=1.-smoothstep(.5,6.,length(l));
+        float phase=pow(max(0.,dot(normalize(l),normalize(p-cameraPosition))),5.);
+        scatter=max(scatter,falloff*(.23+2.8*phase));
+      }
+    `);
+    shader.fragmentShader='varying float scatter;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      diffuseColor.a*=scatter;
+      outgoingLight*=vec3(1.9,1.4,.92);
+      #include <opaque_fragment>
+    `);
+  };
   rain.frustumCulled=false;
   scene.add(rain);
   let hours=8, seconds=0, lastLabel='';
@@ -59,7 +81,15 @@ export function createClimate(scene, sun, ambient, sky, direction, shafts) {
     uniforms.elapsed.value=seconds;
     shafts.directLight.value=(0.06+0.94*day)*(1-cover*0.84);
     rain.visible=shower>0.01 && !sheltered && !summit;
+    state.raining=rain.visible && shower>0.25;
     if (rain.visible) {
+      const nearest=[];
+      for(const {parent,position} of lanterns){
+        parent.localToWorld(world.copy(position));
+        if(world.distanceToSquared(focus)<900)nearest.push(world.clone());
+      }
+      nearest.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus));
+      lights.forEach((light,i)=>nearest[i]?light.copy(nearest[i]):light.set(0,-1000,0));
       rain.position.set(focus.x,focus.y-1,focus.z);
       rain.material.opacity=0.44*shower;
       for (let i=0;i<drops.length;i+=6) {

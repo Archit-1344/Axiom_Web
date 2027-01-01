@@ -1,3 +1,4 @@
+import {shell} from './doors.js';
 import * as THREE from 'three';
 import { lampMaps } from './surfaces.js';
 import { kit, roof, slate, stoneMaps, timberMaps, brackets, brass, cedar, ink } from './architecture.js';
@@ -387,9 +388,8 @@ export function createTrainingGrounds({
 
     const WALL_TOP = 5.1;
 
-    // Plinth + walls.
-    box(H, 12.8, 0.5, 9.9, mat.stone, 0, 0.25, 0);
-    box(H, 12, 4.6, 9, mat.plaster, 0, 2.8, 0);
+    shell(H,12,9,WALL_TOP,3,mat.plaster,(x,z,w,d)=>
+      boxCol(x-w/2,x+w/2,HALL_Z+z-d/2,HALL_Z+z+d/2));
 
     // Timber frame: posts and beams.
     for (const x of [-6, -2.85, 2.85, 6]) {
@@ -398,13 +398,12 @@ export function createTrainingGrounds({
     for (const z of [-1.6, 1.6]) {
       for (const x of [-6, 6]) box(H, 0.34, 4.6, 0.34, mat.timber, x, 2.8, z);
     }
-    for (const y of [0.72, 4.95]) {
+    for (const y of [4.95]) {
       for (const z of [-4.5, 4.5]) box(H, 12.3, 0.3, 0.36, mat.timber, 0, y, z);
       for (const x of [-6, 6]) box(H, 0.36, 0.3, 9.3, mat.timber, x, y, 0);
     }
 
     // Front: sliding doors + two windows + name board.
-    lattice(H, 5.4, 3.3, 0, 2.2, 4.54);
     lattice(H, 1.8, 1.6, -4.4, 3.2, 4.54);
     lattice(H, 1.8, 1.6, 4.4, 3.2, 4.54);
 
@@ -456,7 +455,6 @@ export function createTrainingGrounds({
     for (const s of [-1,1]) {
       k.pole(ink, s * 2.48, 4.69, 6.9, 0.026, 0.49);
       k.lantern(s * 2.48, 4, 6.9, 0.87);
-      k.emit(k.ring, brass, s * 0.22, 1.86, 4.72, 0.17, 0.17, 0.35);
       // Split indigo curtains frame the door and bear the master's crest.
       k.cube(ink, s * 2.16, 2.64, 4.88, 1.13, 2.4, 0.06);
       k.emit(k.ring, brass, s * 2.16, 2.66, 4.94, 0.39, 0.39, 0.4);
@@ -502,7 +500,6 @@ export function createTrainingGrounds({
     }
 
     // Colliders: house body (plinth) and woodpile.
-    boxCol(-6.4, 6.4, HALL_Z - 4.95, HALL_Z + 4.95);
     boxCol(-8.3, -6.4, HALL_Z + 0.6, HALL_Z + 3.4);
 
   })();

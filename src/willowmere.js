@@ -1,3 +1,4 @@
+import {doorway} from './doors.js';
 import * as THREE from 'three';
 import { kit, point, stone, stoneMaps, ink, cedar, brass, lamp, vermilion } from './architecture.js';
 import { createSoilMaps } from './surfaces.js';
@@ -17,7 +18,7 @@ endShape.lineTo(0,2.45);
 endShape.closePath();
 const gable=new THREE.ExtrudeGeometry(endShape,{depth:0.22,bevelEnabled:false});
 
-function cottage(k,block,x,z,angle,index) {
+function cottage(root,k,block,x,z,angle,index) {
   const cos=Math.cos(angle),sin=Math.sin(angle);
   const local=(u,v)=>[x+u*cos+v*sin,z-u*sin+v*cos];
   const box=(mat,u,y,v,w,h,d,tilt=0)=>{
@@ -58,13 +59,7 @@ function cottage(k,block,x,z,angle,index) {
     box(cedar,s*1.55,4.86,3.59,3.51,0.16,0.17,-s*0.55);
     box(cedar,s*2.6,2.14,-3.55,3.6,0.17,0.14,s*0.79);
   }
-  // Double doors are folded back, keeping a clear two-metre opening.
-  for (const side of [-1,1]) {
-    box(shutter,side*1.19,1.45,4.16,0.14,2.96,1.01);
-    for (const y of [0.45,2.35]) box(iron,side*1.1,y,4.16,0.064,0.12,0.96);
-    box(brass,side*1.08,1.42,4.53,0.12,0.16,0.14);
-    r.solid(side*1.19,4.16,0.14,1.01,2.95);
-  }
+  doorway(root,...local(0,3.83),2.2,3,angle);
   box(cedar,0,4.93,3.58,0.19,2.39,0.16);
 }
 
@@ -112,7 +107,7 @@ export function homeAt(x,z,pad=0) {
 
 export function buildWillowmere(root,block,inspect) {
   const k=kit(root);
-  homes.forEach(([x,z,angle],i)=>cottage(k,block,x,z,angle,i));
+  homes.forEach(([x,z,angle],i)=>cottage(root,k,block,x,z,angle,i));
 
   const [hx,hz]=hub;
   // An open well with a suspended bucket marks the centre of the spokes.

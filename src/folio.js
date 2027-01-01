@@ -1,3 +1,4 @@
+import {createPortrait} from './portrait.js';
 import {regions,trees,schools,attributes,items} from './progression.js';
 import './folio.css';
 
@@ -50,7 +51,7 @@ export function createFolio(p,read,apply,travel){
   function profile(s){
     const a=s.stats;
     const meter=(name,val,total,color)=>'<div class="meter"><span>'+name+'</span><b>'+Math.ceil(val)+' / '+total+'</b><i style="--fill:'+Math.min(100,val*100/total)+'%;--ink:'+color+'"></i></div>';
-    return '<div class="spread"><div><div class="identity">'+glyph(0)+'<div><small>LEVEL '+p.level+' &nbsp; / &nbsp; '+s.region+'</small><h2>Cael</h2></div></div>'+
+    return '<div class="spread profile"><div class="identity"><div><small>LEVEL '+p.level+' &nbsp; / &nbsp; '+s.region+'</small><h2>Cael</h2></div></div><div>'+
       meter('Experience',p.xp,p.needed,'#ebc37a')+meter('Health',s.hp,a.hp,'#e0846f')+meter('Stamina',p.stamina,a.stamina,'#aad290')+
       meter('Spirit',s.mp,a.spirit,'#6fd2e7')+meter('Corruption',s.corruption,100,'#bb8ce9')+
       '<div class="numbers">'+[['Attack',a.attack],['Defence',a.defence],['Critical',a.crit.toFixed(1)+'%'],['Speed',a.speed.toFixed(1)],['Bolt',a.bolt],['Guard',Math.round(a.guard*100)+'%']].map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div></div>'+
@@ -88,13 +89,19 @@ export function createFolio(p,read,apply,travel){
       button(!choosing&&i===s.current?'Here':confirm===i?'Confirm journey':choosing?'Choose seal':'Travel','road',i,!choosing&&i===s.current,'gold')+'</article>').join('')+'</div><p>'+
       (choosing?'Max has sworn to Emberwatch. Choose your first posting. Meet the smith there to open the other roads.':'Equipment and quests travel with you. Continue the main story at Shenlong Peak.')+'</p>';
   }
+  let portrait;
   function render(){
+    portrait?.stop();
     const s=read();
     menu.innerHTML='<section class="page"><header><small>AXIOM &nbsp; / &nbsp; '+(choosing?'THE SELECTION':'FIELD JOURNAL')+'</small>'+
       (choosing?'<h2>Choose your village</h2>':'<nav>'+tabs.map((n,i)=>button(n,'tab',i,false,i===tab?'on':'')).join('')+'</nav>'+button('Close ×','close'))+
       '</header><section class="paper">'+[profile,skills,inventory,roads][tab](s)+'</section></section>';
+    if(tab===0){
+      portrait ??= createPortrait(p);
+      portrait.mount(menu.querySelector('.identity'));
+    }
   }
-  function close(){menu.hidden=true;choosing=false;confirm=null;opener.blur();}
+  function close(){portrait?.stop();menu.hidden=true;choosing=false;confirm=null;opener.blur();}
   function open(index=0,ceremony=false){
     if(!ceremony&&!read().allowed) return;
     choosing=ceremony;

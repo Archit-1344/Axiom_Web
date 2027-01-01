@@ -22,6 +22,7 @@ const tip = new THREE.ConeGeometry(1, 1, 10);
 const boulder = new THREE.IcosahedronGeometry(1, 0);
 
 // Store one draw per material/shape per landmark, keeping frustum culling local.
+export const lanterns=[];
 export function kit(parent) {
   const batches = new Map();
   const transform = new THREE.Object3D();
@@ -48,6 +49,7 @@ export function kit(parent) {
       new THREE.Quaternion().setFromUnitVectors(up, delta.normalize()));
   }
   function lantern(x, y, z, scale = 1) {
+    lanterns.push({parent,position:new THREE.Vector3(x,y,z)});
     const r = scale * 0.37;
     emit(ball, lamp, x, y, z, r, r * 1.32, r);
     for (const s of [-1, 1]) pole(ink, x, y + s * r * 1.16, z, r * 0.6, r * 0.24);
