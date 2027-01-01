@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { buildVillager, animateFace } from './characters.js';
 import { poseActor } from './rig.js';
-import { kit, point, cedar, stone, ink, brass, slate, vermilion, stoneMaps } from './architecture.js';
+import { kit, point } from './architecture.js';
+import { buildAbbey, upperY, onStairs, churchFloor } from './abbey.js';
+import { createErrands, homeNumbers, villageRoutes, schedule, travelTo } from './dailyLife.js';
 import { altarZ, buildCathedral } from './cathedral.js';
 import { buildValley, extent, places } from './valley.js';
-import { buildWillowmere } from './willowmere.js';
+import { buildWillowmere, homeAt } from './willowmere.js';
 import { farmLife } from './farmLife.js';
 import { createValleyMap } from './valleyMap.js';
 // Keep the cloister beyond the mountain camera's far plane. Both share the
@@ -14,64 +16,6 @@ const glow = (color, intensity = 1.2) => new THREE.MeshStandardMaterial({
   color, emissive: color, emissiveIntensity: intensity, roughness: 0.24
 });
 const glass = [glow(0x17a4bb), glow(0xf39037), glow(0x9456bc)];
-const plaster = new THREE.MeshStandardMaterial({ ...stoneMaps, color: 0xf1dfbd });
-const runner = new THREE.MeshStandardMaterial({ color: 0x812436, roughness: 0.96 });
-
-function cloister(k, block) {
-  k.cube(stone, 0, -0.25, -5, 22, 0.44, 28);
-  for (let x = -7; x <= 7; x++) {
-    for (let j = 0; j < 19; j++) {
-      k.cube(stone, x * 1.44, -0.08, 7 - j * 1.44, 1.424, 0.16, 1.425, 0,
-        (j * 7 + x * x) % 5 ? 0xdbccc0 : 0xada899);
-    }
-  }
-  k.cube(cedar,0,5.29,9,22,0.6,1.25);
-  for (const s of [-1,1]) {
-    k.cube(plaster,s*7,2.55,9,7,5.1,1);
-    block(s*7,9,7,1,5);
-    block(s*12,-5,4,28,9);
-    // Two dormitory wings with open galleries and tiled sloping roofs.
-    k.cube(plaster, s * 12, 4.55, -5, 4, 9.1, 28);
-    k.cube(slate, s * 11.5, 9.65, -5, 6.8, 0.35, 29, [0,0,s * 0.31]);
-    k.cube(slate, s * 8.22, 4.96, -5, 4.25, 0.25, 28, [0,0,s * 0.31]);
-    k.cube(cedar, s * 6.5, 4.09, -5, 0.44, 0.42, 28);
-    for (let j = 0; j < 7; j++) {
-      const z = 7 - j * 4;
-      k.pole(stone, s * 6.5, 2.04, z, 0.28, 4.08);
-      block(s * 6.5, z, 0.7, 0.7, 4);
-      for (const y of [0.28,3.73]) k.pole(ink, s * 6.5, y, z, 0.44, 0.46);
-      for (const y of [2.3,7.12]) {
-        k.cube(ink, s * 9.95, y, z, 0.25, 2.2, 2);
-        k.cube(glass[1], s * 9.79, y, z, 0.08, 1.94, 1.74);
-        k.cube(cedar, s * 9.71, y, z, 0.1, 1.98, 0.1);
-        k.cube(cedar, s * 9.71, y, z, 0.1, 0.1, 1.79);
-      }
-      if (j % 2) k.lantern(s * 6.5, 3.5, z - 2, 0.86);
-    }
-    // Kitchen garden, benches, breakfast bowls and laundry.
-    for (const z of [-2,-11]) {
-      const x = s * 4.9;
-      k.cube(cedar, x, 0.42, z, 1.22, 0.84, 3.78);
-      block(x,z,1.22,3.78);
-      for (let i = 0; i < 19; i++) {
-        const px = x + 0.32 * Math.sin(i * 11), pz = z + (i - 9) * 0.18;
-        k.emit(k.boulder, stone, px, 0.93, pz, 0.48, 0.44, 0.39, i, 0x539452);
-        k.emit(k.ball, i % 2 ? vermilion : brass, px, 1.31, pz, 0.12, 0.12, 0.12);
-      }
-    }
-    k.cube(cedar, s * 4.7, 0.95, -6.4, 1.42, 0.15, 3.5);
-    block(s * 4.7,-6.4,1.48,3.5);
-    for (const dz of [-1,1]) {
-      k.cube(cedar, s * 4.7, 0.49, -6.4 + dz, 1.09, 0.98, 0.21);
-      k.pole(plaster, s * 4.7, 1.12, -6.4 + dz, 0.3, 0.19);
-      k.emit(k.ball, brass, s * 4.7, 1.23, -6.4 + dz, 0.22, 0.11, 0.14);
-    }
-    k.beam(cedar, point(s * 6.5,3.3,-5), point(s * 6.5,3.3,-9), 0.028);
-    for (let j = 0; j < 4; j++) k.cube(j % 2 ? plaster : runner, s * 6.5, 2.6, -5.6 - j, 0.06, 1.42, 0.79);
-  }
-}
-
-// Short, unobstructed patrols leave the main crossroads free.
 const residents = [
   ['Mara · Baker',106,-50,0x9b5239,0xd6b47d,'healer',1.02,0.91,'basket',2,
     'That lamb followed my flour cart home. Look at the wool on the well. Tell Oren I’ll bring her back before dusk.'],
@@ -88,28 +32,47 @@ const residents = [
   ['Tobin · Carter',85,-51,0x8a6945,0x476956,'guide',1.08,0.96,'basket',3,
     'Take the road past the mill if you want to see the flock. You can walk all the way round to the orchard.']
 ];
-export function createPrologue(scene) {
+export function createPrologue(scene,climate,onReward) {
   const root = new THREE.Group();
   root.name = 'AXIOM Orphanage and Church';
   root.position.z = origin;
   scene.add(root);
-  const k = kit(root), colliders = [], sights = [], obstacles = [];
-  function block(x,z,w,d,h=1.2) {
-    const bounds={ minX:x-w/2,maxX:x+w/2,minZ:origin+z-d/2,maxZ:origin+z+d/2 };
-    colliders.push(bounds);
-    if (h>=2) obstacles.push(new THREE.Box3(
-      point(bounds.minX,-5,bounds.minZ),point(bounds.maxX,h,bounds.maxZ)));
+  const k = kit(root), lower = [], upper = [], sights = [], obstacles = [];
+  function floorBlock(list,floor) {
+    return (x,z,w,d,h=1.2)=>{
+      const bounds={ minX:x-w/2,maxX:x+w/2,minZ:origin+z-d/2,maxZ:origin+z+d/2 };
+      list.push(bounds);
+      if (h>=1.9) obstacles.push(new THREE.Box3(
+        point(bounds.minX,floor-0.15,bounds.minZ),point(bounds.maxX,floor+Math.min(h,7.8),bounds.maxZ)));
+    };
   }
-  function inspect(x,z,name,lines) {
-    sights.push({name,lines,x,z});
+  const block=floorBlock(lower,0);
+  function inspect(x,z,name,lines,y=0) {
+    sights.push({name,lines,x,z,y});
   }
-  const height=buildValley(root,block);
-  cloister(k,block);
+  const height=buildValley(root,block,homeAt);
   buildCathedral(root,k,block,glass,inspect);
+  buildAbbey(root,k,block,floorBlock(upper,upperY),inspect);
   k.finish();
   const turnMill=buildWillowmere(root,block,inspect);
+  const plan=villageRoutes(lower,origin);
   const animals=farmLife(root,height);
   const map=createValleyMap();
+  const {quests,offer}=createErrands();
+  inspect(151.08,-0.54,'SMITH’S PATTERN',['A folded design bears the mark of the Church.']);
+  inspect(-12,-47.5,'ORPHANAGE STAIR',['Climb south between the handrails for the dormitories, study and common room.']);
+  const localLight=new THREE.PointLight(0xffc47a,0,12,1.7);
+  root.add(localLight);
+  let sheltered=false, cottage=-1;
+  function roomLight(x,y,z) {
+    cottage=homeAt(x,z);
+    const inChurch=Math.abs(x)<18 && z<-18.5 && z>-79;
+    const inWing=Math.abs(x)<32 && z<-18.5 && z>-65;
+    const porch=Math.abs(x)<5 && z>=-18.5 && z<-14;
+    sheltered=inChurch||inWing||porch||cottage>=0|| (Math.abs(x-165)<6 && Math.abs(z-3)<6);
+    localLight.intensity=sheltered?(cottage>=0?6:9):0;
+    localLight.position.set(x,y+3.16,z);
+  }
   const seals = glass.map((mat,i) => {
     const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.51), mat.clone());
     mesh.position.set((i - 1) * 3.7, 2.8, altarZ);
@@ -125,20 +88,35 @@ export function createPrologue(scene) {
     root.add(group);
     return group;
   }
-  const max = actor({ name: 'MAX', robe: 0x31577b, accent: 0xd59c4f, scale: 0.88, facing: 0.45 }, -2.22,-6);
-  const sister = actor({ name: 'SISTER', robe: 0xf4ecd5, accent: 0x263453, facing: -0.18 }, 1,-15);
-  actor({ name: 'SISTER', robe: 0xd1c9b9, accent: 0x384253, facing: -1.18, prop: 'basket' }, 3.4,-3);
-  actor({ name: 'CHILD', robe: 0x8c493a, accent: 0xd1ad86, scale: 0.68, facing: 1.9 }, -3.36,-9);
-  const patrols = new Map();
-  for (const [name,x,z,robe,accent,portrait,build,scale,prop,radius,line] of residents) {
+  const max=actor({name:'MAX',robe:0x31577b,accent:0xd59c4f,scale:0.88},21,-34);
+  const sister=actor({name:'SISTER',robe:0xf4ecd5,accent:0x263453,facing:-0.18},1,-24);
+  const churchRoutes=new Map();
+  churchRoutes.set(max,{x:21,radius:1.1,phase:0});
+  churchRoutes.set(sister,{x:1,radius:1.45,phase:1});
+  function churchActor(name,x,z,y,radius,lines,child=false) {
+    const target=actor({name:child?'CHILD':'SISTER',robe:child?0x8c493a:0xe2d8c4,
+      accent:child?0xd1ad86:0x394960,scale:child?0.69:0.98,facing:-0.4},x,z);
+    target.position.y=y;
+    churchRoutes.set(target,{x,radius,phase:actors.length});
+    sights.push({name,target,lines});
+  }
+  churchActor('Sister Elin',-12,-28,0,1.7,['The orphanage stairs are in the west aisle, by the crossing. Walk up toward the front of the church.']);
+  churchActor('Sister Ada',23,-49,0,2.6,['Max saved you a bun. He’s at the breakfast tables to the south. The kitchen is north of here.']);
+  churchActor('Sister Iona',-24,-48,0,2.4,['The sacristy is south of here. Take the register down from the west shelves if you want to check the dates.']);
+  churchActor('Pip',1,-26,upperY,3,['I drew a dragon on Max’s bunk. He says he’ll see one before I do.'],true);
+  churchActor('Sister Lin',23,-34,upperY,1.6,['The study is quiet after supper. You may look through the atlas on the desk.']);
+  sights.push({name:'SISTER',target:sister,lines:['Head down the nave and turn right at the first chandelier. Breakfast is in the east wing.']});
+  sights.push({name:'MAX',target:max,lines:['I’ll wait here. Go on, talk to Sister.']});
+  const patrols=new Map();
+  for (const [id,[name,x,z,robe,accent,portrait,build,scale,prop,,line]] of residents.entries()) {
     const target=actor({name,robe,accent,portrait,build,scale,prop,
       apron:prop==='apron'||prop==='hammer',cap:prop==='apron',hat:prop==='basket'},x,z);
     target.position.y=height(x,z);
-    patrols.set(target,{x,z,radius,phase:actors.length});
+    patrols.set(target,{id,x,z});
     sights.push({name,lines:[line],target});
   }
   const steps = [
-    { name: 'MAX', task: 'Find Max by the breakfast tables.', target: max,
+    { name: 'MAX', task: 'Follow the aisle, then turn right for the dining hall. Find Max.', target: max,
       lines: ['You saved me the last bun. I thought the Sisters would catch you.',
         'We’ve shared a room here since we were little. Think we can talk the Church into sending us to the same village?',
         'Sister is waiting under the arch. Come on.'] },
@@ -150,22 +128,28 @@ export function createPrologue(scene) {
         '“Max, the second village has chosen you. You will train there to defend its people against monsters.”',
         'The first seal shines blue. Its light pools at your feet.',
         '“Shenlong Peak has chosen you. Go to Ryujin, the Dragon Emperor.”'] },
-    { name: 'MAX', task: 'Say goodbye to Max beside the seals.', target: max,
+    { name: 'MAX', task: 'Say goodbye to Max to leave the valley.', target: max,
       lines: ['Different roads, then. Here. Half a bun for the climb.',
         'Write to me when you reach the peak. I want to know what a dragon looks like.'] }
   ];
   let stage = 0;
   let speaker=null;
   const ray = new THREE.Ray(), hit = new THREE.Vector3();
+  function clearSight(p,t,d) {
+    ray.origin.set(p.x,p.y+1.6,p.z);
+    ray.direction.set(t.x-p.x,0,origin+t.z-p.z).normalize();
+    return !obstacles.some(box=>ray.intersectBox(box,hit) && ray.origin.distanceTo(hit)<d);
+  }
   function nearby(p) {
     let best=null, distance=3.95;
     for (const candidate of [steps[stage],...sights]) {
+      if (candidate!==steps[stage] && ((candidate.target===max && stage!==1) ||
+          (candidate.target===sister && stage!==0))) continue;
       const t=candidate.target?.position ?? candidate;
+      if (Math.abs(p.y-(t.y??0))>2.4) continue;
       const d=Math.hypot(p.x-t.x,p.z-origin-t.z);
       if (d>=distance) continue;
-      ray.origin.set(p.x,p.y+1.6,p.z);
-      ray.direction.set(t.x-p.x,0,origin+t.z-p.z).normalize();
-      if (obstacles.some(box=>ray.intersectBox(box,hit) && ray.origin.distanceTo(hit)<d)) continue;
+      if (!clearSight(p,t,d)) continue;
       best=candidate;
       distance=d;
     }
@@ -179,11 +163,25 @@ export function createPrologue(scene) {
     const choice=nearby(p);
     if (!choice) return;
     speaker=choice;
-    startStory(choice.name,choice.lines,()=>{
+    const mission=offer(choice.name);
+    const lines=[...choice.lines];
+    if (mission) lines.push(mission.line,mission.last?
+      mission.quest.title+' complete. +40 XP. Evidence added to your journal.':
+      mission.quest.title+' — '+mission.quest.stages[mission.quest.index+1][1]);
+    if (choice===steps[3]) {
+      const completed=quests.filter(q=>q.index===q.stages.length);
+      if (completed.length) lines.unshift('Keep those notes safe. If the Church planned this before the ceremony, we need to know why.');
+    }
+    startStory(choice.name,lines,()=>{
       speaker=null;
+      if (mission) {
+        mission.quest.index++;
+        if (mission.last) onReward(mission.quest);
+      }
       if (choice!==steps[stage]) return;
       stage++;
       if (stage===2) {
+        churchRoutes.delete(max);
         max.position.set(-1.85,0,altarZ+3);
         max.rotation.y=0.56;
       }
@@ -192,7 +190,7 @@ export function createPrologue(scene) {
   }
   function frameResident(player, target, desired) {
     const resident=speaker?.target;
-    if (!patrols.has(resident)) return;
+    if (!resident) return;
     const pos=resident.position;
     const dx=player.x-pos.x, dz=player.z-origin-pos.z;
     const distance=Math.max(Math.hypot(dx,dz),0.01);
@@ -217,15 +215,34 @@ export function createPrologue(scene) {
     ray.at(d,camera.position);
     const c=camera.position;
     c.y=Math.max(c.y,height(c.x,c.z-origin)+0.55);
+    if (cottage>=0) c.y=Math.min(c.y,3.3);
+    if (onStairs(target.x,target.z-origin)) {
+      if (d>3.1) ray.at(3.1,c);
+      c.y=Math.max(c.y,target.y+1.26);
+    }
   }
   function district(p) {
     const x=p.x,z=p.z-origin;
+    if (cottage>=0) {
+      const owner=homeNumbers.indexOf(cottage);
+      return owner<0?'WILLOWMERE · COTTAGE '+(cottage+1):residents[owner][0].split(' ·')[0].toUpperCase()+'’S COTTAGE';
+    }
+    if (onStairs(x,z)) return 'ORPHANAGE STAIR';
+    if (p.y>7.5) {
+      if (x<-17) return z<-31.5?'GIRLS’ DORMITORY':'BOYS’ DORMITORY';
+      if (x>17) return z<-31.5?'STUDY & LIBRARY':'SISTER’S QUARTERS';
+      return z>-19?'ORPHANAGE BALCONY':'ORPHANAGE · COMMON ROOM';
+    }
+    if (Math.abs(x)<32 && z<-19 && z>-65) {
+      if (x>18) return z<-54?'KITCHEN':'DINING HALL';
+      if (x<-18) return z<-54?'STORAGE':'SACRISTY';
+    }
     if (Math.abs(x)<18.5 && z<-18 && z>-79) {
       if (x<-10) return 'AXIOM ARCHIVES';
       if (x>10 && Math.abs(z+49)>6) return 'VOTIVE CHAPEL';
       return 'CHURCH OF AXIOM';
     }
-    if (Math.abs(x)<15 && z>=-18 && z<10) return 'AXIOM ORPHANAGE';
+    if (Math.abs(x)<32 && z>=-19 && z<32) return 'CHURCH FORECOURT';
     for (const [label,px,pz] of places.slice(2)) {
       if (Math.hypot(px-x,pz-z)<18) return 'WILLOWMERE · '+label.toUpperCase();
     }
@@ -235,35 +252,49 @@ export function createPrologue(scene) {
     p.x = THREE.MathUtils.clamp(p.x,extent.west,extent.east);
     p.z = THREE.MathUtils.clamp(p.z,origin+extent.north,origin+extent.south);
     const localZ=p.z-origin;
-    const indoor=Math.abs(p.x)<18 && localZ<-18 && localZ>-79;
-    const court=Math.abs(p.x)<10 && localZ>=-18 && localZ<9;
-    p.y=indoor||court?0:height(p.x,localZ);
+    const footprint=(Math.abs(p.x)<18.5&&localZ<-18&&localZ>-79) ||
+      (Math.abs(p.x)<32&&localZ<-18&&localZ>-65) ||
+      (Math.abs(p.x)<5.9&&localZ>=-18&&localZ<=-7);
+    p.y=footprint?churchFloor(p.x,localZ,p.y):height(p.x,localZ);
+    roomLight(p.x,p.y,localZ);
     turnMill(time);
     animals(time,dt,p.x,localZ);
-    map.draw(p.x,localZ,yaw,steps[stage].target?.position ?? steps[stage]);
+    if (map.open) {
+      const objectives=quests.map(q=>{
+        const name=q.stages[q.index]?.[0];
+        const next=sights.find(s=>s.name===name);
+        return next?.target?.position??next;
+      });
+      map.draw(p.x,localZ,yaw,steps[stage].target?.position??steps[stage],objectives);
+    }
     for (const [i, actor] of actors.entries()) {
       const route=patrols.get(actor);
-      actor.visible=Math.hypot(actor.position.x-p.x,actor.position.z-localZ)<62;
-      if (!actor.visible) continue;
-      let travel=0;
+      const pos=actor.position;
+      const distance=Math.hypot(pos.x-p.x,pos.z-localZ);
       const talking=speaker?.target===actor;
-      if (route) {
-        const pos=actor.position;
-        if (Math.hypot(p.x-pos.x,localZ-pos.z)<4.4 || talking) {
-          actor.rotation.y=Math.atan2(p.x-pos.x,localZ-pos.z);
-        } else if (route.radius) {
-          route.phase+=dt*0.52;
-          const nextX=route.x+route.radius*Math.sin(route.phase);
-          const dx=THREE.MathUtils.clamp(nextX-pos.x,-dt*1.5,dt*1.5);
-          pos.x+=dx;
-          pos.y=height(pos.x,pos.z);
-          travel=Math.abs(dx);
-          actor.rotation.y=THREE.MathUtils.damp(actor.rotation.y,Math.sign(dx)*Math.PI/2,6,dt);
-        }
+      const watch=distance<4.4 && Math.abs(p.y-pos.y)<2.5 && clearSight(p,pos,distance);
+      let travel=0;
+      if (talking || watch) {
+        const angle=Math.atan2(p.x-pos.x,localZ-pos.z);
+        const turn=angle-actor.rotation.y;
+        actor.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-10*dt));
+      } else if (route) {
+        travel=travelTo(actor,route,schedule(route,climate.hour,climate.storm),dt,plan);
+        pos.y=height(pos.x,pos.z);
+      } else if (churchRoutes.has(actor)) {
+        const walk=churchRoutes.get(actor);
+        const quiet=climate.hour<6 || climate.hour>=20;
+        if (!quiet) walk.phase+=dt*0.58;
+        const dx=THREE.MathUtils.clamp(walk.x+walk.radius*Math.sin(walk.phase)-pos.x,-dt*1.4,dt*1.4);
+        pos.x+=dx;
+        travel=Math.abs(dx);
+        actor.rotation.y=THREE.MathUtils.damp(actor.rotation.y,Math.sign(dx)*Math.PI/2,6,dt);
       }
+      actor.visible=distance<60;
+      if (!actor.visible) continue;
       const dx = p.x - actor.position.x, dz = p.z - origin - actor.position.z;
       const dist = Math.hypot(dx,dz);
-      if (dist < 0.95) {
+      if (dist < 0.95 && Math.abs(pos.y-p.y)<2) {
         const a = Math.atan2(dx,dz);
         p.x = actor.position.x + Math.sin(a) * 0.95;
         p.z = origin + actor.position.z + Math.cos(a) * 0.95;
@@ -278,7 +309,9 @@ export function createPrologue(scene) {
       mesh.material.emissiveIntensity = i === chosen ? 4 : 1.2;
     }
   }
-  return { start:point(0,0,origin+1.8), origin, colliders, nearby, converse, update, district, frameResident, constrainCamera,
+  return { start:point(0,height(0,26),origin+26), origin, quests, nearby, converse, update, district, frameResident, constrainCamera,
+    colliders:p=>p.y>7.44?upper:lower,
+    get sheltered(){return sheltered;},
     get mapOpen() { return map.open; },
     toggleMap:map.toggle, remove:()=>{map.remove();scene.remove(root);},get step(){return steps[stage];} };
 }

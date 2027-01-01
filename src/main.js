@@ -129,7 +129,7 @@ introScreen.innerHTML = `
     send their seals to the church. Before the sun sets, each of you will know
     which road to take.<br><br>
     Walk the church aisles or follow the east road to Willowmere before saying goodbye.
-    Press M to see the valley map.
+    The west stair leads up to the dormitories. M opens the map, J your journal, and T lets three hours pass.
   </div>
   <div id="introControls">
     WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
@@ -1063,6 +1063,13 @@ function updateCamera(delta = 1) {
   desiredPosition.addScaledVector(right, cameraShoulderOffset);
 
   desiredPosition.y += 2.2 + Math.sin(cameraPitch) * cameraDistance;
+  if (prologue && !dialogueOpen) {
+    const approach=THREE.MathUtils.smoothstep(player.position.z-prologue.origin,-9,19)
+      * (1-THREE.MathUtils.smoothstep(Math.abs(player.position.x),5,28))
+      * Math.max(0,Math.cos(cameraYaw))**4;
+    target.y+=1.41*approach;
+    desiredPosition.y-=0.56*approach;
+  }
   if (prologue && dialogueOpen) prologue.frameResident(player.position,target,desiredPosition);
 
   const smoothness = 1 - Math.exp(-8 * delta);
@@ -3197,11 +3204,23 @@ journal.style.cssText =
   'font-size:13px;line-height:1.6;z-index:35;display:none;';
 document.getElementById('game').appendChild(journal);
 
+const valleyEvidence=[];
 function renderJournal() {
+  const entries=(prologue?.quests ?? valleyEvidence).map((q,i)=>{
+    const complete=q.index===q.stages.length;
+    return '<div style="margin-bottom:12px"><b style="color:#e8c68b">'+
+      (complete?'✓ ': (i+1)+' · ')+q.title+'</b><br>'+(complete?q.evidence:q.stages[q.index][1])+'</div>';
+  }).join('');
+  if (prologue) {
+    journal.innerHTML='<h3>Willowmere</h3><p style="margin:8px 0 14px">'+prologue.step.task+
+      '</p>'+entries+'<small>Follow the numbers on the map. Villagers return home at night and in rain. Finish before saying goodbye to Max.</small>';
+    return;
+  }
   let html =
     '<div style="color:#d7b77e;font-family:Georgia,serif;letter-spacing:2px;' +
     'margin-bottom:10px;">JOURNAL — CLUES ' + cluesFound() + '/' + clues.length + '</div>';
 
+  if (entries) html+='<h3>Willowmere evidence</h3>'+entries+'<h3>Shenlong Peak</h3>';
   const found = clues.filter((c) => c.found);
 
   if (found.length === 0) {
@@ -4971,15 +4990,21 @@ function updateRyu(delta) {
 // ============================
 
 const locationLabel = document.querySelector('#hud .location');
-let prologue = createPrologue(scene);
+let prologue = createPrologue(scene,lighting.climate,quest=>{
+  valleyEvidence.push(quest);
+  playerXP+=40;
+  updateCombatHUD();
+});
 player.position.copy(prologue.start);
 if (import.meta.env.DEV) {
   const view=new URLSearchParams(location.search).get('view');
   const valleyViews={ church:[0,-26,0], village:[98,-49,-Math.PI/2], mill:[112,-99,0],
+    dining:[21,-31,0], stairs:[-12,-48,Math.PI], loft:[0,-26,0,8], facade:[0,23,0],
+    cottage:[91,-60,0], smithhouse:[150,2,-Math.PI/2], dorm:[-19,-25,Math.PI/2,8],
     pasture:[179,-41,0], forge:[165,13,0], orchard:[115,25,0], baker:[106,-47.6,0] };
   if (Object.hasOwn(valleyViews,view)) {
-    const [x,z,yaw]=valleyViews[view];
-    player.position.set(x,0,prologue.origin+z);
+    const [x,z,yaw,y=0]=valleyViews[view];
+    player.position.set(x,y,prologue.origin+z);
     cameraYaw=yaw;
     player.rotation.y=Math.PI+yaw;
   }
@@ -4991,6 +5016,10 @@ missionObjective.textContent = prologue.step.task;
 locationLabel.textContent = 'AXIOM ORPHANAGE';
 
 function enterPass() {
+  if (valleyEvidence.length) {
+    ryujinDialogue.available.splice(3,0,'You brought evidence from Willowmere. Let me see it.',
+      ...valleyEvidence.map(q=>q.evidence),'Keep the originals. We need to find out what reached the shrine.');
+  }
   prologue?.remove();
   prologue = null;
   const views = {
@@ -5018,9 +5047,17 @@ window.addEventListener('keydown', event => {
     if (!['Enter','KeyP'].includes(event.code)) event.stopImmediatePropagation();
     return;
   }
-  if (!prologue || ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
+  if (!prologue) return;
+  if (event.code==='KeyJ' && !dialogueOpen && !prologue.mapOpen) return;
+  if (journal.style.display==='block') {
+    if (event.code==='Escape') journal.style.display='none';
+    event.stopImmediatePropagation();
+    return;
+  }
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
   event.stopImmediatePropagation();
   if (event.repeat) return;
+  if (event.code==='KeyT' && !dialogueOpen && !prologue.mapOpen) lighting.climate.wait();
   if ((event.code==='KeyM' || (event.code==='Escape' && prologue.mapOpen)) && !dialogueOpen) prologue.toggleMap();
   if (event.code !== 'KeyE') return;
   if (dialogueOpen) {
@@ -5034,11 +5071,12 @@ window.addEventListener('keydown', event => {
 }, true);
 
 function updateOpening(delta, time, startX, startZ) {
-  resolveCollisions(player.position, PLAYER_RADIUS, [prologue.colliders]);
-  prologue.update(player.position,delta,time,cameraYaw,storyIndex);
+  resolveCollisions(player.position, PLAYER_RADIUS, [prologue.colliders(player.position)]);
+  const paused=!gameStarted || journal.style.display==='block' || prologue.mapOpen;
+  prologue.update(player.position,paused?0:delta,time,cameraYaw,storyIndex);
   const district=prologue.district(player.position);
   if (locationLabel.textContent !== district) locationLabel.textContent = district;
-  const near = !dialogueOpen && !prologue.mapOpen && prologue.nearby(player.position);
+  const near = !dialogueOpen && !prologue.mapOpen && journal.style.display!=='block' && prologue.nearby(player.position);
   if (near) {
     const prompt='E  —  '+near.name;
     if (interactionPrompt.textContent!==prompt) interactionPrompt.textContent=prompt;
@@ -5074,6 +5112,9 @@ function animate() {
 
   clock.update();
   const delta = Math.min(clock.getDelta(), 0.05);
+  const reading=prologue && (prologue.mapOpen || journal.style.display==='block');
+  lighting.climate.update(gameStarted && !dialogueOpen && !reading ? delta : 0,
+    player.position,prologue?.sheltered ?? false,summitActive,gameStarted);
   const startX = player.position.x, startZ = player.position.z;
 
   const forward = new THREE.Vector3(
@@ -5090,7 +5131,7 @@ function animate() {
 
   const moveDirection = new THREE.Vector3();
 
-  if (gameStarted && !playerRecovering && !(prologue && (dialogueOpen || prologue.mapOpen))) {
+  if (gameStarted && !playerRecovering && !reading && !(prologue && dialogueOpen)) {
     if (keys['KeyW']) moveDirection.add(forward);
     if (keys['KeyS']) moveDirection.sub(forward);
     if (keys['KeyD']) moveDirection.add(right);

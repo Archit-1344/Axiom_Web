@@ -30,6 +30,19 @@ canvas {
   pointer-events: none;
   color: #f7dfaf;
 }
+#weatherClock {
+  position: absolute;
+  top: 30px;
+  right: 36px;
+  z-index: 3;
+  background: #101923c9;
+  color: #f7dfaf;
+  padding: 9px 14px;
+  font: 12px Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
 .chartHint {
   position: absolute;
   bottom: 30px;
@@ -41,6 +54,11 @@ canvas {
   font-size: 11px;
 }
 #valleyMap.open { background: #0812168c; }
+#valleyMap.open .chartHint { display:none; }
+@media(max-width: 720px) {
+  .chartHint { bottom: 8px; left: 10px; font-size: 9px; }
+  #weatherClock { top: 8px; right: 8px; font-size: 10px; }
+}
 #valleyMap.open .chart { display: block; }
 .chart {
   display: none;
@@ -120,6 +138,10 @@ canvas {
 
 @media (max-width: 660px) {
   .controls { display: none; }
+  .mission { top:105px; left:14px; padding:10px; width:39vw; font-size:12px; }
+  .brand, .location { left:14px; }
+  .location { letter-spacing:2px; }
+  .chart { width:min(94vw,96vh); }
 }
 
 .controls span {

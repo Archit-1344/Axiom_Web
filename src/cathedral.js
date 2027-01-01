@@ -59,7 +59,7 @@ function roseGlass() {
   return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.65 });
 }
 
-function arch(k, x, z, radius, spring, rise, yaw = 0) {
+export function arch(k, x, z, radius, spring, rise, yaw = 0) {
   const at = (u,y) => point(x+u*Math.cos(yaw), y, z-u*Math.sin(yaw));
   for (const s of [-1,1]) {
     let last = at(s*radius, spring);
@@ -100,29 +100,35 @@ export function buildCathedral(root, k, block, glass, inspect) {
     k.cube(brass,s*2.56,0.043,-46,0.08,0.02,56);
     k.cube(slate,s*9.55,20.1,-49,20.5,0.48,63,[0,0,-s*0.335]);
     wall(s*11.5,-19,14,1);
-    wall(s*14.5,-18,6,6,26);
-    k.emit(k.tip,slate,s*14.5,32,-18,4.65,12,4.65);
-    k.pole(brass,s*14.5,38,-18,0.13,3);
-    for (const y of [7,17,24,26]) k.cube(ink,s*14.5,y,-18,6.45,0.44,6.45);
-    for (const z of [-32,-66]) wall(s*18,z,1,26);
+    wall(s*18,-32,1,26,7.86);
+    wall(s*18,-66,1,26);
     k.cube(blocks(8,10),s*18,12,-49,1,10,8);
     arch(k,s*18,-49,4,4,3,Math.PI/2);
-    k.cube(carpet,s*6.7,5.5,-18.38,2.45,8.7,0.13);
-    k.emit(k.ring,brass,s*6.7,5.8,-18.24,0.84,0.84,0.84);
-    k.emit(k.gem,brass,s*6.7,5.8,-18.23,0.41,0.72,0.11);
     for (let j=0;j<8;j++) {
       const z = -21-j*8;
       const x = s*8.6;
-      k.pole(marble,x,5.1,z,0.61,10.2);
-      block(x,z,1.35,1.35,11);
-      for (const y of [0.42,9.5,10.1]) {
+      const underLoft=j<3;
+      const columnHeight=underLoft?7.68:10.2;
+      k.pole(marble,x,columnHeight/2,z,0.61,columnHeight);
+      block(x,z,1.35,1.35,columnHeight);
+      for (const y of [0.42,columnHeight-0.78,columnHeight-0.32]) {
         k.pole(ink,x,y,z,0.9,0.45);
         k.pole(brass,x,y+0.26,z,0.94,0.09);
       }
-      if (s===1) arch(k,0,z,8.6,10.2,6.5);
-      arch(k,s*13.1,z,4.45,10.2,3.45);
+      if (!underLoft) {
+        if (s===1) arch(k,0,z,8.6,10.2,6.5);
+        arch(k,s*13.1,z,4.45,10.2,3.45);
+      }
       if (j===7) continue;
-      arch(k,x,z-4,4,10.2,3.45,Math.PI/2);
+      if (!underLoft) arch(k,x,z-4,4,10.2,3.45,Math.PI/2);
+      if (underLoft) {
+        k.cube(cedar,s*17.44,3.79,z,0.66,7.58,0.94);
+        k.cube(cedar,s*8.6,7.38,z,17.2,0.42,0.52);
+        for (const side of [-1,1]) {
+          k.beam(cedar,point(x,5.34,z),point(x+side*2.9,7.39,z),0.18);
+        }
+        continue;
+      }
       k.cube(stone,s*17.44,7,z,0.72,14,0.94);
       k.cube(stone,s*18.8,6,z,1.6,12,1.22);
       block(s*18.8,z,1.6,1.22,12);
@@ -132,7 +138,15 @@ export function buildCathedral(root, k, block, glass, inspect) {
         k.cube(glass[dir+1],s*17.38,5.44,z-4+dir*1.45,0.12,3.8,1.18);
         k.cube(brass,s*17.28,5.44,z-4+dir*1.45,0.12,3.84,0.055);
       }
-      if (j===6) continue; // Leave the floor clear around the three seals.
+      if (j===6) {
+        k.cube(carpet,x,6.41,z+0.88,2.81,8.2,0.09);
+        k.cube(brass,x,10.56,z+0.89,3.48,0.15,0.16);
+        k.emit(k.ring,brass,x,6.41,z+1,0.89,0.89,0.89);
+        k.cube(brass,x,6.28,z+1,0.12,3.28,0.12);
+        k.cube(brass,x,6.82,z+1,1.28,0.12,0.12);
+        for (const dir of [-1,1]) k.cube(brass,x+dir*1.29,6.41,z+0.96,0.05,8.21,0.05);
+        continue;
+      }
       const seat = s*5.49;
       k.cube(cedar,seat,0.61,z-4,4.52,0.21,1.05);
       k.cube(cedar,seat,0.76,z-3.55,4.52,1.52,0.18);
@@ -141,15 +155,27 @@ export function buildCathedral(root, k, block, glass, inspect) {
     }
     for (let i=0;i<4;i++) {
       const z = -30-11*i;
-      k.pole(ink,s*6.4,11,z,0.04,11.7);
+      k.pole(ink,s*6.4,z>-44?6.4:11,z,0.04,z>-44?2.44:11.7);
       k.lantern(s*6.4,4.65,z,1.32);
     }
   }
-  k.cube(blocks(9,10),0,12,-19,9,10,1);
+  k.cube(blocks(9,5),0,14.5,-19,9,5,1);
   arch(k,0,-18.3,4.5,4.1,3.2);
-  window(0,11.3,-18.4,3.32);
+  arch(k,0,-13.84,4.1,4.12,3.09);
+  window(0,15.04,-13.94,1.33);
+  window(0,21.02,-17.94,1.58);
+  k.cube(brass,0,4.59,-77.8,0.38,6.8,0.34);
+  k.cube(brass,0,5.98,-77.8,3.9,0.36,0.34);
+  k.cube(cedar,0,0.66,-76.7,11.4,1.37,2.1);
+  k.cube(carpet,0,0.68,-75.61,3.24,1.36,0.09);
+  k.cube(brass,0,0.75,-75.53,0.082,0.91,0.08);
+  k.cube(brass,0,0.89,-75.53,0.62,0.082,0.08);
+  block(0,-76.7,11.4,2.1,1.4);
+  for (const s of [-1,1]) for (let j=0;j<6;j++) {
+    k.pole(lamp,s*(1.61+j*0.61),1.73,-76.45,0.086,0.8);
+  }
   window(0,10.1,-78.34,5.65);
-  for (const z of [-34,-49,-64]) {
+  for (const z of [-49,-64]) {
     k.emit(k.ring,brass,0,7.32,z,2.25,2.25,2.25,[Math.PI/2,0,0]);
     for (let i=0;i<12;i++) {
       const a = i*Math.PI/6;

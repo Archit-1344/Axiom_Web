@@ -13,10 +13,10 @@ export const trails = [
   [hub,[112,-23],[117,-9],orchard],
   [hub,[128,-33],[142,-14],forge],
   [mill,[148,-98],[168,-80],pasture,[178,-18],forge,[137,17],orchard],
-  [[0,9],[0,18],[19,21],[35,8],[32,-49]]
+  [[0,-7],[0,18],[19,21],[35,8],[32,-49]], [[0,18],[0,36]]
 ];
 export const places = [
-  ['Orphanage',0,0], ['Church',0,-49], ['The Well',...hub],
+  ['Orphanage',0,-25], ['Church',0,-54], ['The Well',...hub],
   ['Windmill',...mill], ['Sheepfold',...pasture], ['Orchard',...orchard], ['Smithy',...forge]
 ];
 const segments = trails.flatMap(path => path.slice(1).map(([x,z],i) => {
@@ -37,7 +37,7 @@ function roadDistance(x,z) {
 const smooth = THREE.MathUtils.smoothstep;
 const meadow = new THREE.Color(0x8f9d54), dirt = new THREE.Color(0xc3a071);
 const dark = new THREE.Color(0x5d773e);
-export function buildValley(parent,block) {
+export function buildValley(parent,block,homeAt=()=>-1) {
   // A metre grid with a wide, raised perimeter beyond the walking bounds.
   const width=360, depth=300, west=-100, north=-200, stride=width+1;
   const geo=new THREE.PlaneGeometry(width,depth,width,depth);
@@ -54,10 +54,11 @@ export function buildValley(parent,block) {
     const ridge=smooth(fringe,-15,36)*(32+11*Math.sin(x*0.13+z*0.09)+6*Math.cos(z*0.21-x*0.06));
     const hills=3.6+2.9*Math.sin(x*0.19)*Math.cos(z*0.13)+ripple*0.38;
     // Preserve a level building pad at the mill, cottages and orchard.
-    const outskirts=smooth(Math.max(-x-21,-z-126,z-36,x-199),0,19);
-    const pass=smooth(x,22,42)*(1-smooth(x,65,82));
+    const outskirts=smooth(Math.max(-x-34,-z-126,z-36,x-199),0,19);
+    const pass=smooth(x,34,49)*(1-smooth(x,65,82));
+    const plaza=(1-smooth(Math.abs(x),24,39))*THREE.MathUtils.clamp((z+14)/7,0,1)*(1-smooth(z,31,43));
     const y=ridge + smooth(dist,3,14)*hills*Math.max(pass,outskirts)
-      + pass*(1.1*Math.sin(x*0.14)-0.45) - 0.09;
+      + pass*(1.1*Math.sin(x*0.14)-0.45) - 0.09 - 1.6*plaza;
     position.setY(i,y);
     uv.setXY(i,x/4,z/4);
     const road=1-smooth(dist+0.42*ripple,1.48,2.94);
@@ -109,7 +110,7 @@ export function buildValley(parent,block) {
   }
   for (let i=0;i<520;i++) {
     const x=-65+random()*300,z=-156+random()*221;
-    if (roadDistance(x,z)<5 || (x>-25 && x<40 && z>-87 && z<18)) continue;
+    if (roadDistance(x,z)<5 || (x>-38 && x<40 && z>-87 && z<36)) continue;
     if (x>79 && x<199 && z>-134 && z<35) continue;
     tree(x,z,4+random()*8);
     const k=cell(x,z);
@@ -135,7 +136,8 @@ export function buildValley(parent,block) {
     let index=0;
     for (let j=0;j<1100;j++) {
       const x=(a+random())*48, z=(b+random())*48;
-      if (roadDistance(x,z)<2.4 || (Math.abs(x)<21 && z>-82 && z<10)) continue;
+      if (roadDistance(x,z)<2.4 || (Math.abs(x)<33 && z>-82 && z<10) ||
+          (x>80 && homeAt(x,z,0.96)>=0)) continue;
       matrix.makeRotationY(j).setPosition(x,height(x,z)-0.03,z);
       patch.setMatrixAt(index,matrix);
       patch.setColorAt(index++,new THREE.Color().setHSL(0.18+0.06*random(),0.48,0.28+0.19*random()));

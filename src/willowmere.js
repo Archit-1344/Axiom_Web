@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { kit, point, stone, stoneMaps, ink, cedar, brass, lamp, vermilion } from './architecture.js';
 import { createSoilMaps } from './surfaces.js';
+import { furnishCottage, room } from './interiors.js';
 import { hub, mill, orchard, pasture, forge } from './valley.js';
 
 const thatch=new THREE.MeshStandardMaterial({ ...createSoilMaps('thatch'), color:0xc99852,roughness:1 });
@@ -22,10 +23,19 @@ function cottage(k,block,x,z,angle,index) {
     const [px,pz]=local(u,v);
     k.cube(mat,px,y,pz,w,h,d,[0,angle,tilt]);
   };
-  const width=Math.abs(cos)*8+Math.abs(sin)*7;
-  block(x,z,width+0.36,15-width+0.36,6.7);
-  box(stone,0,0.25,0,8.25,0.88,7.2);
-  box(lime,0,2.29,0,8,3.43,7);
+  const r=room(k,block,x,z,angle);
+  function wall(u,v,w,d) {
+    box(lime,u,1.92,v,w,3.94,d);
+    r.solid(u,v,w,d,4);
+    box(stone,u,0.19,v,w+0.05,0.44,d+0.05);
+  }
+  wall(0,-3.5,8,0.26);
+  for (const side of [-1,1]) {
+    wall(side*3.96,0,0.28,7);
+    wall(side*2.55,3.5,2.9,0.31);
+  }
+  box(cedar,0,3.44,3.5,2.32,0.89,0.31);
+  furnishCottage(k,block,x,z,angle,index);
   box(cedar,0,3.9,0,8.45,0.24,7.4);
   box(cedar,0,6.5,0,0.32,0.35,8.8);
   box(stone,2.49,5,-1.86,1,3.88,1.08);
@@ -47,10 +57,13 @@ function cottage(k,block,x,z,angle,index) {
     box(cedar,s*1.55,4.86,3.59,3.51,0.16,0.17,-s*0.55);
     box(cedar,s*2.6,2.14,-3.55,3.6,0.17,0.14,s*0.79);
   }
-  box(cedar,0,1.43,3.61,2.14,3.08,0.23);
-  for (let i=-3;i<=3;i++) box(shutter,i*0.266,1.36,3.76,0.245,2.82,0.09);
-  for (const y of [0.45,2.35]) box(iron,0,y,3.85,1.93,0.12,0.11);
-  box(brass,0.6,1.42,3.91,0.19,0.19,0.14);
+  // Double doors are folded back, keeping a clear two-metre opening.
+  for (const side of [-1,1]) {
+    box(shutter,side*1.19,1.45,4.16,0.14,2.96,1.01);
+    for (const y of [0.45,2.35]) box(iron,side*1.1,y,4.16,0.064,0.12,0.96);
+    box(brass,side*1.08,1.42,4.53,0.12,0.16,0.14);
+    r.solid(side*1.19,4.16,0.14,1.01,2.95);
+  }
   box(cedar,0,4.93,3.58,0.19,2.39,0.16);
 }
 
@@ -80,17 +93,24 @@ function sign(root,block,x,z,lines,yaw=0) {
   block(x,z,0.34,0.34,3);
 }
 
+const half=Math.PI/2;
+export const homes=[
+  [91,-62,0],[102,-66,half],[124,-66,-half],[137,-62,0],
+  [89,-34,Math.PI],[98,-26,half],[127,-21,0],[146,-28,Math.PI],
+  [96,-83,half],[126,-87,-half],[95,-111,half],[132,-117,-half],
+  [92,-8,half],[129,-2,-half],[102,30,Math.PI],[139,29,Math.PI],
+  [153,-65,0],[173,-67,0],[193,-46,-half],[191,-19,-half],
+  [150,2,half],[182,10,-half]
+];
+export function homeAt(x,z,pad=0) {
+  return homes.findIndex(([hx,hz,angle])=>{
+    const sideways=Math.abs(Math.sin(angle))>0.5;
+    return Math.abs(x-hx)<(sideways?3.5:4)+pad && Math.abs(z-hz)<(sideways?4:3.5)+pad;
+  });
+}
+
 export function buildWillowmere(root,block,inspect) {
   const k=kit(root);
-  const half=Math.PI/2;
-  const homes=[
-    [91,-62,0],[102,-66,half],[124,-66,-half],[137,-62,0],
-    [89,-34,Math.PI],[98,-26,half],[127,-21,0],[146,-28,Math.PI],
-    [96,-83,half],[126,-87,-half],[95,-111,half],[132,-117,-half],
-    [92,-8,half],[129,-2,-half],[102,30,Math.PI],[139,29,Math.PI],
-    [153,-65,0],[173,-67,0],[193,-46,-half],[191,-19,-half],
-    [150,2,half],[182,10,-half]
-  ];
   homes.forEach(([x,z,angle],i)=>cottage(k,block,x,z,angle,i));
 
   const [hx,hz]=hub;
@@ -120,7 +140,7 @@ export function buildWillowmere(root,block,inspect) {
   for (let j=0;j<8;j++) {
     k.emit(k.ball,lime,hx+Math.sin(j)*0.045,2.32+j*0.031,hz+Math.cos(j)*0.04,0.063,0.056,0.068);
   }
-  inspect(hx,hz,'WELL RIM',['A line of tiny hoofprints runs from the eastern lane to the bucket. A tuft of wool clings to the rope.']);
+  inspect(hx+2.1,hz,'WELL RIM',['A line of tiny hoofprints runs from the eastern lane to the bucket. A tuft of wool clings to the rope.']);
   for (const [x,z] of [[105,-57],[120,-40],[103,-42]]) {
     block(x,z,5.2,2.45,3.8);
     k.cube(cedar,x,0.55,z,5,1.22,2.25);
@@ -132,7 +152,9 @@ export function buildWillowmere(root,block,inspect) {
     }
   }
   sign(root,block,21,-45.6,['WILLOWMERE  ↑'], -half);
-  sign(root,block,13,-45.8,['WILLOWMERE  →']);
+  sign(root,block,13,-45.8,['DINING HALL  →','WILLOWMERE  →']);
+  sign(root,block,-15.5,-45.8,['ORPHANAGE  ↑'],Math.PI);
+  sign(root,block,-8.5,-45.8,['←  DORMITORIES','←  SACRISTY']);
   sign(root,block,109,-54,['←  WINDMILL','↑  SHEEPFOLD','ORCHARD  →'], -half);
   sign(root,block,118,-54,['WINDMILL  ↑','SHEEPFOLD  →']);
   sign(root,block,117,-44,['ORCHARD  ↑','↖  SMITHY'],Math.PI);

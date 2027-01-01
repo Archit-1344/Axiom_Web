@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createClimate } from './climate.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -20,6 +21,7 @@ const scatterFragment = `
   uniform sampler2DShadow sunDepth;
   uniform mat4 inverseProjection, cameraWorld, sunMatrix;
   uniform vec3 sunDirection;
+  uniform float directLight;
   void main() {
     float depth = texture(depthMap, vUv).r;
     vec4 view = inverseProjection * vec4(vUv * 2. - 1., depth * 2. - 1., 1.);
@@ -39,7 +41,7 @@ const scatterFragment = `
     }
     float phase = .16 + .85 * pow(max(0., dot(dir, sunDirection)), 4.);
     float amount = light / 16. * phase * (1. - exp(-distanceToSurface * .012));
-    gl_FragColor = vec4(amount, distanceToSurface / 48., 0., 1.);
+    gl_FragColor = vec4(amount * directLight, distanceToSurface / 48., 0., 1.);
   }
 `;
 
@@ -76,11 +78,13 @@ export function createLighting(renderer, scene, camera) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.035;
   sun.shadow.bias = -0.00018;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(0xcde4ff, 0x655747, 1.65));
+  const ambient=new THREE.HemisphereLight(0xcde4ff,0x655747,1.65);
+  scene.add(sun,sun.target,ambient);
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(350, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { horizon: { value: scene.fog.color }, sunDirection: { value: sunDirection } },
+    uniforms: { horizon:{value:scene.fog.color},sunDirection:{value:sunDirection},
+      cloud:{value:0},day:{value:1},elapsed:{value:0} },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -90,11 +94,27 @@ export function createLighting(renderer, scene, camera) {
     fragmentShader: `
       varying vec3 direction;
       uniform vec3 horizon, sunDirection;
+      uniform float cloud, day, elapsed;
+      float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54); }
+      float noise(vec2 p) {
+        vec2 a=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
+                   mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),f.x),f.y);
+      }
       void main() {
         vec3 ray = normalize(direction);
         float sun = max(dot(ray, sunDirection), 0.);
-        vec3 sky = mix(horizon, vec3(.105, .285, .52), smoothstep(0., .7, ray.y));
-        sky += vec3(1., .65, .32) * (.42 * pow(sun, 18.) + 4. * smoothstep(.9996, .9999, sun));
+        vec3 high=mix(vec3(.004,.009,.038),vec3(.105,.285,.52),day);
+        vec3 sky=mix(horizon,high,smoothstep(0.,.7,ray.y));
+        vec2 plane=ray.xz/max(.055,ray.y);
+        sky+=smoothstep(.998,1.,hash(floor(plane*96.)))*(1.-day)*smoothstep(.1,.32,ray.y);
+        sky+=mix(vec3(.42,.57,.98),vec3(1.,.65,.32),day)
+             *(.42*pow(sun,18.)+4.*smoothstep(.9996,.9999,sun));
+        vec2 p=plane*1.9+vec2(elapsed*.015,0.);
+        float field=.57*noise(p)+.28*noise(p*2.5)+.15*noise(p*6.);
+        float density=smoothstep(.59-.53*cloud,.79-.36*cloud,field)*smoothstep(.01,.22,ray.y);
+        sky=mix(sky,mix(vec3(.65,.7,.78),vec3(.18,.24,.31),cloud)*(.08+.92*day),density);
         gl_FragColor = vec4(sky, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -116,7 +136,7 @@ export function createLighting(renderer, scene, camera) {
     depthMap: { value: frame.depthTexture }, sunDepth: { value: null },
     inverseProjection: { value: camera.projectionMatrixInverse },
     cameraWorld: { value: camera.matrixWorld }, sunMatrix: { value: sun.shadow.matrix },
-    sunDirection: { value: sunDirection }
+    sunDirection: { value: sunDirection }, directLight:{ value:1 }
   };
   const pass = fragmentShader => new FullScreenQuad(new THREE.ShaderMaterial({
     vertexShader: screenVertex, fragmentShader, uniforms, depthTest: false, depthWrite: false
@@ -158,5 +178,6 @@ export function createLighting(renderer, scene, camera) {
     renderer.setRenderTarget(null);
     grade.render(renderer);
   }
-  return { render, resize };
+  const climate=createClimate(scene,sun,ambient,sky,sunDirection,uniforms);
+  return { render, resize, climate };
 }
