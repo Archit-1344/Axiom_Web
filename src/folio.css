@@ -1,0 +1,99 @@
+#folioOpen,#reward,#folio{--ink:#ecc48b;color:#f4e9d6;font:14px/1.5 Inter,sans-serif}
+#folioOpen,#reward{position:absolute;z-index:24;background:#121c22ec;border:1px solid #806b50;color:#efd6a4;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;padding:8px 13px}
+#folioOpen{right:36px;top:72px;cursor:pointer}
+#reward{left:50%;top:12%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:70}
+#reward:empty{display:none}
+#reward.level{font:20px Georgia;color:#ffe4ac;box-shadow:0 0 44px #ffa92966}
+#folio:not([hidden]){display:grid;place-items:center}
+#folio{position:absolute;inset:0;z-index:60;background:radial-gradient(ellipse at top,#142c3b99,#03080fe0);backdrop-filter:blur(7px)}
+#folio .page{width:min(94vw,980px);max-height:93vh;display:flex;flex-direction:column;border:1px solid #7d694e;outline:1px solid #725f423d;outline-offset:5px;background:radial-gradient(ellipse at 10% 0,#243643,#111f28 44%,#0f171e);box-shadow:0 14px 90px #0009}
+#folio header,#folio nav,#folio .branches,#folio .attr,#folio .identity,#folio .pack article{display:flex;align-items:center;gap:12px}
+#folio header{justify-content:space-between;border-bottom:1px solid #766247;padding:16px 3%;flex-wrap:wrap}
+#folio .paper{padding:3% 4%;overflow:auto;scrollbar-color:#8e7855 #10171d}
+#folio h2,#folio h3{font:normal 31px/1.15 Georgia,serif;color:#fff2d8}
+#folio h3{font-size:22px;margin:12px 0}
+#folio em{float:right;color:#e6bd7f;font:14px Inter,sans-serif}
+#folio small{display:block;color:#b4c1c5;font-size:12px;line-height:1.45;margin:4px 0}
+#folio header small,#folio .identity small,#folio .lore small,#folio .roads small:first-of-type{font-size:10px;letter-spacing:2px;color:var(--ink);text-transform:uppercase}
+#folio p{color:#c4cdd1;line-height:1.75;margin-top:12px}
+#folio button{background:#1a2932;border:1px solid #52616a;font:inherit;font-size:13px;color:#ebddc3;cursor:pointer;padding:7px 12px}
+#folio button:disabled{opacity:.46;cursor:default}
+#folio button:hover:enabled,#folio button.on,#folio button.focus,#folioOpen:hover{border-color:var(--ink);color:var(--ink);background:#30434c}
+#folio .spread,#folio .roads,#folio .pack{display:grid;grid-template-columns:1fr 1fr;gap:6%}
+#folio svg{display:block;width:48px;flex:none;fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.35}
+#folio .identity{margin-bottom:18px}
+#folio .meter{font-size:12px;letter-spacing:.8px;margin:12px 0}
+#folio .meter b{float:right;font-weight:400;color:#d7cebe}
+#folio .meter i,#staminaBar{display:block;margin-top:4px;height:5px;background:linear-gradient(90deg,var(--ink) var(--fill),#36414a var(--fill))}
+#staminaBar{width:190px;--ink:#b6d698}
+#folio .numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+#folio .numbers span{color:#b8c6cb;font-size:12px}
+#folio strong{display:block;font:21px Georgia;color:#f6daaa}
+#folio .attr{border-bottom:1px solid #8d999d35;padding:7px 0}
+#folio .attr b{margin-left:auto}
+#folio .attr small{margin:0}
+#folio .tree{grid-template-columns:1.65fr 1fr;gap:3%;margin-top:20px}
+#folio .nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 6px}
+#folio .node{position:relative;text-align:center}
+#folio .node.linked:before{content:'';position:absolute;left:50%;bottom:100%;height:20px;width:1px;background:var(--ink)}
+#folio .node.linked:after{content:'';position:absolute;top:-13px;left:calc(50% - 3px);height:6px;width:6px;transform:rotate(45deg);background:var(--ink)}
+#folio .node button{width:94%;min-height:74px;height:100%;padding:6px 3px;background:radial-gradient(ellipse at 50% 0,#3b506142,#08131b78);font-size:12px;border-radius:20px 2px}
+#folio .node svg{width:30px;margin:0 auto 5px;transition:transform .25s}
+#folio .node .focus svg,#folio .node button:hover svg{filter:drop-shadow(0 0 6px var(--ink));transform:scale(1.14)}
+#folio .node.ultimate button{border-color:var(--ink);color:var(--ink);background:linear-gradient(120deg,#aa70313d,#15222e)}
+#folio .node.known svg{stroke:#9feacb;filter:drop-shadow(0 0 6px #358b75)}
+#folio .node.known span:before{content:'✓  ';color:#a3e4cb}
+#folio:not([hidden]) ~ #reward{top:1vh}
+#playerCombatHUD,#dominoHUD{background:#0c151cd6;padding:9px 12px;box-sizing:content-box;border-left:2px solid #c2a06f}
+#game #dominoHUD{bottom:178px}
+#game #playerCombatHUD{font-size:10px}
+#folio .node.known button{box-shadow:inset 0 0 28px #5cad973b;border-color:#95dfb8;color:#95dfb8}
+#folio .node.locked:not(:has(.focus)){opacity:.5}
+#folio .lore,#folio .roads article,#folio .pack article{background:#080e155c;border:1px solid #62748066;padding:20px}
+#folio .lore,#folio .roads article{display:flex;flex-direction:column;gap:12px}
+#folio .lore svg,#folio .roads svg{width:62px;margin:10px 0;filter:drop-shadow(0 0 12px var(--ink))}
+#folio .gold{margin-top:auto;color:var(--ink);border-color:var(--ink)}
+#folio .pack{gap:10px}
+#folio .pack button{margin-left:auto}
+#folio .pack svg{width:34px}
+#folio .roads{grid-template-columns:repeat(3,1fr);gap:12px}
+#folio .roads article{border-top:2px solid var(--ink)}
+#folio .roads .selected,#folio .pack .worn{border-color:var(--ink);background:#30434c80}
+#folio .roads h2{font-size:26px}
+#folio .roads p{margin:0}
+#folio .roads small:last-of-type{margin-top:auto}
+#folio .roads .gold{margin-top:4px}
+@media(max-width:800px){
+ #game #dominoHUD,#game #playerCombatHUD{left:10px;transform:scale(.74);transform-origin:left bottom}
+ #game #playerCombatHUD{bottom:10px}
+ #game #dominoHUD{bottom:116px}
+ #game #combatHUD{top:54px;width:180px}
+ #game #dominoToasts{top:29%;gap:3px}
+ #game .dm-toast{font-size:12px;letter-spacing:1px;max-width:82vw;text-align:center;white-space:normal}
+ #game #combatMessage{font-size:16px}
+ #game #reward{font-size:10px;white-space:nowrap;letter-spacing:1px;top:5px}
+ #folio header small{display:none}
+ #folio .pack,#folio .roads{grid-template-columns:1fr}
+ #folio .spread{gap:20px}
+ #folio .tree{grid-template-columns:1.4fr 1fr}
+ #folio .roads article{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:6px 14px;padding:10px}
+ #folio .roads svg{width:38px;grid-row:1/4}
+ #folio .roads small,#folio .roads p{grid-column:2/4}
+ #folio .roads h2{grid-area:1/2;font-size:21px}
+ #folio .roads button{grid-area:1/3}
+ #folio .roads small:first-of-type{display:none}
+ #folio .roads p{font-size:12px}
+ #folioOpen{top:48px;right:8px;font-size:9px}
+ #folio button{padding:6px}
+ #folio nav,#folio .branches{gap:5px}
+ #folio .lore{padding:10px}
+ #folio .lore h2{font-size:23px}
+}
+@media(max-width:550px){
+ #folio .spread{grid-template-columns:1fr}
+ #folio .node button{min-height:58px}
+ #folio header{gap:5px}
+ #folio .branches button,#folio button{font-size:11px}
+ #folio .roads article{display:flex;align-items:start}
+ #folio .roads svg{display:none}
+}

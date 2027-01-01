@@ -58,7 +58,7 @@ const DOMINO_CSS = `
   #dominoHUD {
     position: absolute;
     left: 30px;
-    bottom: 118px;
+    bottom: 172px;
     width: 190px;
     color: #f1dfbd;
     font-family: Inter, sans-serif;
@@ -213,7 +213,7 @@ export function createDominoProtocol(options) {
   const hud = document.createElement('div');
   hud.id = 'dominoHUD';
   hud.innerHTML = `
-    <div class="dm-row"><span>SPIRIT</span><span data-ui="spiritVal">0/${cfg.spiritMax}</span></div>
+    <div class="dm-row"><span>RESONANCE</span><span data-ui="spiritVal">0/${cfg.spiritMax}</span></div>
     <div class="dm-bar"><div id="dmSpiritFill" class="dm-fill" data-ui="spiritFill"></div></div>
     <div class="dm-row"><span>CORRUPTION</span><span data-ui="corruptVal">LV 0</span></div>
     <div class="dm-bar"><div id="dmCorruptFill" class="dm-fill" data-ui="corruptFill"></div></div>
@@ -539,7 +539,7 @@ export function createDominoProtocol(options) {
       model: enemy.model, stagger: 0, kx: 0, kz: 0
     };
 
-    state.stagger = cfg.chainStaggerTime;
+    state.stagger = cfg.chainStaggerTime + (options.extraStagger?.() ?? 0);
     state.kx = (directionX / length) * cfg.chainKnockbackSpeed;
     state.kz = (directionZ / length) * cfg.chainKnockbackSpeed;
 
@@ -610,6 +610,8 @@ export function createDominoProtocol(options) {
     notify('FOCUSED RESONANCE', 'focused');
 
     const killed = dealDamage(target, amount);
+    const duration=options.extraStagger?.() ?? 0;
+    if(!killed && duration>0) states.set(target.model,{model:target.model,stagger:duration,kx:0,kz:0});
 
     let spiritGain = cfg.focusedSpirit;
     let xpBonus = 0;

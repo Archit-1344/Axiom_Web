@@ -8,7 +8,10 @@ import { createLighting } from './lighting.js';
 import { createTerrain, mountainGeometry } from './terrain.js';
 import { buildPilgrimRoad, floorHeight } from './pilgrimRoad.js';
 import { lampMaps } from './surfaces.js';
-import { createLocomotion } from './locomotion.js';
+import {createHero} from './hero.js';
+import {createProgression,regions} from './progression.js';
+import {createFolio} from './folio.js';
+import {buildRegion} from './frontiers.js';
 import { plantVillage } from './vegetation.js';
 import { animateFace, buildVillager, castReady, chiefDef, guideDef, healerDef, trainerDef } from './characters.js';
 import { animateImp, buildDragon, buildImp, carveGuardian } from './creatures.js';
@@ -129,11 +132,11 @@ introScreen.innerHTML = `
     send their seals to the church. Before the sun sets, each of you will know
     which road to take.<br><br>
     Walk the church aisles or follow the east road to Willowmere before saying goodbye.
-    The west stair leads up to the dormitories. M opens the map, J your journal, and T lets three hours pass.
+    At the altar, choose your first village. Visit its dwarf smith for your first sword. Press K for character, skills and roads.
   </div>
   <div id="introControls">
     WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
-    F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; R — SPIRIT BOLT &nbsp;·&nbsp; J — JOURNAL
+    M — MAP &nbsp;·&nbsp; J — JOURNAL &nbsp;·&nbsp; I — PACK &nbsp;·&nbsp; F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; SPACE — DODGE
   </div>
   <div id="introPrompt">PRESS ENTER TO BEGIN</div>
   <div style="margin-top:20px;letter-spacing:2px;font-size:11px">P &nbsp;·&nbsp; START AT THE MOUNTAIN PASS</div>
@@ -824,6 +827,8 @@ function advanceReportDialogue() {
 
     missionActive = false;
     missionCompleted = true;
+    rpg.gain(60);
+    rpg.add('tonic');
 
     if (missionObjective) {
       missionObjective.textContent = 'A New Beginning — COMPLETED';
@@ -918,7 +923,7 @@ function advanceForestReportDialogue() {
     mission2Completed = true;
     domino.resetCorruption();
 
-    playerXP += 100;
+    rpg.gain(100);
     updateCombatHUD();
 
     if (missionObjective) {
@@ -942,37 +947,14 @@ const player = new THREE.Group();
 player.rotation.y = Math.PI;
 scene.add(player);
 
-let updateLocomotion = null;
-
-const loader = new GLTFLoader();
-
-loader.load(
-  '/models/samurai.glb',
-  (gltf) => {
-    const character = gltf.scene;
-    character.scale.setScalar(1.5);
-
-    character.traverse((object) => {
-      if (object.isMesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
-
-    player.add(character);
-
-    updateLocomotion = createLocomotion(character, gltf.animations);
-
-    document.getElementById('loading').classList.add('hidden');
-    console.log('Samurai loaded!');
-  },
-  undefined,
-  (error) => {
-    console.error('Failed to load Samurai:', error);
-    document.getElementById('loading').textContent =
-      'FAILED TO LOAD SAMURAI - CHECK GLB FILE';
-  }
-);
+let folio,frontier=null,regionId=0;
+const rpg=createProgression((...args)=>{
+  folio?.notify(...args);
+  updateCombatHUD();
+});
+const hero=createHero(player,rpg);
+function updateLocomotion(dt,distance){hero.update(dt,distance,isGuarding());}
+document.getElementById('loading').classList.add('hidden');
 
 // ============================
 // MOVEMENT
@@ -992,7 +974,7 @@ window.addEventListener('blur', () => {
   for (const code in keys) keys[code] = false;
 });
 
-const movementSpeed = 8;
+let movementSpeed=8;
 let isMoving = false;
 
 let cameraYaw = 0;
@@ -1071,10 +1053,33 @@ function updateCamera(delta = 1) {
     desiredPosition.y-=0.56*approach;
   }
   if (prologue && dialogueOpen) prologue.frameResident(player.position,target,desiredPosition);
+  if(frontier?.speaker && dialogueOpen){
+    const a=frontier.speaker;
+    target.copy(a.position);
+    target.z+=frontier.offset;
+    target.y+=a.scale.y*2.22;
+    const dir=player.position.clone().sub(target);
+    dir.y=0;
+    dir.normalize();
+    desiredPosition.copy(target).addScaledVector(dir,3.55);
+    desiredPosition.x+=1.65*dir.z;
+    desiredPosition.z-=1.65*dir.x;
+    desiredPosition.y+=0.31;
+  }
 
   const smoothness = 1 - Math.exp(-8 * delta);
   camera.position.lerp(desiredPosition, smoothness);
   if (prologue) prologue.constrainCamera(camera,target);
+  else if(frontier){
+    const ray=new THREE.Ray(target,camera.position.clone().sub(target).normalize());
+    const hit=new THREE.Vector3(),box=new THREE.Box3();
+    for(const b of frontier.colliders){
+      if(b.h<1.9)continue;
+      box.min.set(b.minX,0,b.minZ);box.max.set(b.maxX,b.h,b.maxZ);
+      if(ray.intersectBox(box,hit)&&hit.distanceTo(target)<camera.position.distanceTo(target))
+        ray.at(Math.max(0.25,hit.distanceTo(target)-0.18),camera.position);
+    }
+  }
   camera.lookAt(target);
 }
 
@@ -1446,7 +1451,7 @@ function createVillagers() {
       lines: ['Beyond this gate lies the old shrine. The forest begins on the eastern path.', 'Strike carefully. Power spreads from one foe to the next, and the forest remembers it.'] },
 
     // Wanderers
-    { name: 'FARMER', x: -4, z: -6, robe: 0x6d7a45, accent: 0xd8c27a, hat: true, prop: 'basket', speed: 1.1,
+    { name: 'FARMER', kind:'fox', x: -4, z: -6, robe: 0x6d7a45, accent: 0xd8c27a, prop: 'basket', speed: 1.1,
       route: [[-4, -6], [-4, -58], [4, -58], [4, -6]],
       lines: ['The harvest is good this year.', 'I walk this road every day. You get used to the mountains.'] },
     { name: 'ELDER', x: 5, z: -70, robe: 0x5b4a6b, accent: 0xcfc3a1, hair: 0xe0dccc, prop: 'staff', speed: 0.7,
@@ -1753,9 +1758,12 @@ let impHealth = 100;
 const impMaxHealth = 100;
 
 let playerHealth = 100;
-const playerMaxHealth = 100;
-
-let playerXP = 0;
+let playerMaxHealth=100;
+const staminaBar=document.createElement('div');
+staminaBar.id='staminaBar';
+const staminaLabel=document.createElement('div');
+staminaLabel.style.marginTop='7px';
+playerCombatHUD.append(staminaLabel,staminaBar);
 let attackCooldown = 0;
 let enemyAttackCooldown = 0;
 
@@ -1775,7 +1783,7 @@ function updateCombatHUD() {
     `${Math.max(0, playerHealth / playerMaxHealth * 100)}%`;
 
   document.getElementById('xpDisplay').textContent =
-    `XP: ${playerXP}`;
+    `LV ${rpg.level}   ·   ${rpg.xp} / ${rpg.needed} XP`;
 }
 
 function showCombatMessage(message, duration = 2) {
@@ -1809,7 +1817,9 @@ function dealDominoDamage(enemy, amount) {
 
   enemy.health = Math.max(0, enemy.health - amount);
 
-  if (enemy === impEnemy) {
+  if(enemy.regional){
+    if(enemy.health<=0)defeatMissionEnemy(enemy);
+  } else if (enemy === impEnemy) {
     updateCombatHUD();
     if (enemy.health <= 0) defeatImp();
   } else {
@@ -1824,72 +1834,89 @@ const domino = createDominoProtocol({
   scene,
   root: document.getElementById('game'),
   getPlayer: () => player,
-  getEnemies: () => [impEnemy, ...mission2Enemies],
+  getEnemies: () => getLiveEnemies(),
+  extraStagger:()=>stats().stagger,
   dealDamage: dealDominoDamage,
   addXP: (amount) => {
-    playerXP += amount;
+    rpg.gain(amount);
     updateCombatHUD();
   }
 });
 
-const SWORD_DAMAGE = 25;
-
-function performAttack() {
-  if (
-    attackCooldown > 0 ||
-    dialogueOpen ||
-    playerHealth <= 0 ||
-    playerRecovering
-  ) return;
-
-  attackCooldown = 0.65;
-
-  const forward = new THREE.Vector3(
-    Math.sin(player.rotation.y),
-    0,
-    Math.cos(player.rotation.y)
-  );
-
-  // Training dummy swings count as the attack.
-  if (trainingStrike(forward)) return;
-
-  // Ryu (summit boss) swings.
-  if (ryuHit(forward, attrBonus.swordDamage(), 4.5, 0.1)) return;
-
-  const candidates = [];
-  if (!impDefeated) candidates.push(impEnemy);
-  if (mission2Active) candidates.push(...mission2Enemies);
-
-  // Same hit test as before (range 4, in front of the player),
-  // but the nearest valid enemy is struck.
-  let target = null;
-  let targetDistance = Infinity;
-  const toEnemy = new THREE.Vector3();
-
-  for (const enemy of candidates) {
-    if (enemy.defeated) continue;
-
-    toEnemy.subVectors(enemy.model.position, player.position);
-    toEnemy.y = 0;
-
-    const distance = toEnemy.length();
-
-    if (distance <= 4 && distance < targetDistance) {
-      toEnemy.normalize();
-
-      if (forward.dot(toEnemy) > 0.15) {
-        target = enemy;
-        targetDistance = distance;
-      }
-    }
-  }
-
-  // Only a successful hit triggers resonance. A miss does nothing.
-  if (target) {
-    domino.resolveHit(target, attrBonus.swordDamage());
-  }
+const cuts={
+  basic:[9,1,1,0.65], heavy:[32,2,1,0.95], triple:[30,0.8,3,0.96],
+  whirl:[40,1.45,1,1.18], fury:[55,1.14,5,1.68]
+};
+let sequence=null;
+function performAttack(kind='basic'){
+  if(attackCooldown>0||dialogueOpen||playerHealth<=0||playerRecovering||prologue||folio.active)return;
+  if(!rpg.weapon) return folio.notify('Equip a weapon at the forge or in your pack.');
+  if(kind!=='basic'&&!rpg.has(kind))return folio.notify('Learn this technique in Skills.');
+  if(kind==='fury'&&rpg.fury>0)return folio.notify('Dragon’s Fury · '+Math.ceil(rpg.fury)+'s');
+  const [cost,mult,count,cd]=cuts[kind];
+  if(!rpg.spend(cost))return folio.notify('Recover stamina');
+  const counter=kind==='basic' && rpg.counter>0;
+  rpg.counter=0;
+  attackCooldown=cd*(kind==='basic'&&rpg.has('quick')?0.7:1)*(rpg.weapon==='cleaver'?1.15:1);
+  if(kind==='fury')rpg.fury=12;
+  sequence={kind,mult:counter?2:mult,remaining:count,t:0,period:count===1?0.48:0.287};
+  swing(0);
 }
-
+function swing(dt){
+  if(!sequence)return;
+  if(playerRecovering||dialogueOpen||playerHealth<=0){sequence=null;return;}
+  sequence.t-=dt;
+  if(sequence.t>0)return;
+  const {kind,mult,period}=sequence;
+  sequence.t+=period;
+  if(--sequence.remaining===0)sequence=null;
+  hero.play(kind,period);
+  const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+  if(!regionId && trainingStrike(forward))return;
+  const area=kind==='whirl'||kind==='fury';
+  const crit=Math.random()*100<stats().crit;
+  const damage=Math.round(stats().attack*mult*(crit?(rpg.has('precision')?2:1.5):1));
+  if(ryuHit(forward,damage,area?6:4.5,area?-2:0.1))return;
+  const targets=getLiveEnemies().filter(enemy=>{
+    const dir=enemy.model.position.clone().sub(player.position);
+    dir.y=0;
+    return dir.length()<=(area?5.6:4)&&(area||forward.dot(dir.normalize())>0.15);
+  }).sort((a,b)=>flatDist(player.position,a.model.position)-flatDist(player.position,b.model.position));
+  for(const target of targets){
+    if(!target.defeated) domino.resolveHit(target,damage);
+    if(!area)break;
+  }
+  if(crit&&targets.length)folio.notify('Critical strike');
+}
+const dashDirection=new THREE.Vector3();
+function technique(code){
+  if(dialogueOpen||playerRecovering||playerHealth<=0||prologue)return;
+  const attack={Digit1:'heavy',Digit2:'triple',Digit3:'whirl',Digit4:'fury'}[code];
+  if(attack)return performAttack(attack);
+  const skill={Digit5:'shield',Digit6:'dash',KeyV:'sense',Space:'roll'}[code];
+  if(!skill)return;
+  if(skill!=='roll'&&!rpg.has(skill))return folio.notify('Learn this art in Skills.');
+  const cost={shield:25,dash:20,sense:10,roll:0}[skill];
+  if(spirit<cost)return folio.notify('Not enough spirit');
+  if(skill==='shield'){
+    if(rpg.ward&&rpg.shield)return;
+    rpg.shield=stats().absorb;
+    rpg.ward=8;
+  }else if(skill==='sense'){
+    rpg.sense=10;
+  }else{
+    if(rpg.roll>0)return;
+    const magic=skill==='dash';
+    if(!magic&&!rpg.spend(23))return folio.notify('Recover stamina');
+    rpg.roll=stats().dodge;
+    rpg.rush=magic?0.44:rpg.has('swift')?0.34:0.25;
+    rpg.iframes=rpg.rush+(rpg.has('grace')?0.18:0);
+    dashDirection.set(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+    hero.play('roll',rpg.rush);
+  }
+  spirit-=cost;
+  updateAttrHUD();
+}
 
 function defeatImp() {
   if (impDefeated) return;
@@ -1897,7 +1924,8 @@ function defeatImp() {
   impDefeated = true;
   imp.visible = false;
 
-  playerXP += 25;
+  rpg.gain(25);
+  rpg.add('ore');
 
   updateCombatHUD();
 
@@ -1947,7 +1975,9 @@ function defeatMissionEnemy(enemy) {
   enemy.defeated = true;
   enemy.model.visible = false;
 
-  playerXP += enemy.xpReward;
+  rpg.gain(enemy.xpReward);
+  rpg.add('ore');
+  rpg.add('tea');
 
   updateCombatHUD();
 
@@ -2060,7 +2090,6 @@ function updateMissionEnemies(delta) {
 // Enemy AI and combat updates.
 function updateCombat(delta) {
   if (playerRecovering) return;
-  attackCooldown = Math.max(0, attackCooldown - delta);
   enemyAttackCooldown = Math.max(0, enemyAttackCooldown - delta);
 
   if (combatMessageTimer > 0) {
@@ -2517,19 +2546,14 @@ const attrs = { offence: 1, magic: 1, defence: 1 };
 const ATTR_MAX = 5;
 const TRIAL_LEVELS = 2; // levels gained per completed trial
 
-const attrBonus = {
-  swordDamage: () => SWORD_DAMAGE + (attrs.offence - 1) * 5,
-  guardReduction: () => Math.min(0.85, 0.5 + (attrs.defence - 1) * 0.1),
-  boltDamage: () => 20 + (attrs.magic - 1) * 6,
-  maxSpirit: () => 60 + (attrs.magic - 1) * 20
-};
+const stats=()=>rpg.stats(attrs);
+const attrBonus={boltDamage:()=>stats().bolt,maxSpirit:()=>stats().spirit};
 
 const BOLT_COST = 30;
 const BOLT_RANGE = 16;
-const SPIRIT_REGEN = 4; // per second
 
 let spiritUnlocked = false;
-let spirit = 0;
+let spirit = 60;
 let boltCooldown = 0;
 let trainTime = 0;
 
@@ -2545,11 +2569,11 @@ function isGuarding() {
 
 // Call with the raw incoming damage; returns what the player actually takes.
 function applyGuard(raw) {
-  if (!isGuarding()) return raw;
-  return Math.max(1, Math.round(raw * (1 - attrBonus.guardReduction())));
+  return rpg.incoming(raw,isGuarding(),playerHealth,attrs);
 }
 
 function getLiveEnemies() {
+  if(regionId)return frontier.enemies.filter(e=>!e.defeated);
   const list = [];
   if (!impDefeated) list.push(impEnemy);
   if (mission2Active) list.push(...mission2Enemies);
@@ -2574,9 +2598,10 @@ spiritWrap.appendChild(spiritFill);
 playerCombatHUD.append(attrDisplay, spiritWrap);
 
 function updateAttrHUD() {
-  attrDisplay.textContent =
-    `OFF ${attrs.offence} · MAG ${attrs.magic} · DEF ${attrs.defence}`;
-  spiritWrap.style.display = spiritUnlocked ? 'block' : 'none';
+  const extra=rpg.shield?' · Ward '+rpg.shield:rpg.counter?' · Counter F':'';
+  const label='SPIRIT '+Math.ceil(spirit)+' / '+attrBonus.maxSpirit()+extra;
+  if(attrDisplay.textContent!==label)attrDisplay.textContent=label;
+  spiritWrap.style.display = 'block';
   spiritFill.style.width =
     `${Math.max(0, spirit / attrBonus.maxSpirit() * 100)}%`;
 }
@@ -2778,7 +2803,7 @@ function advanceTrainerDialogue() {
 
 function finishTraining() {
   trainStage = 'done';
-  playerXP += 50;
+  rpg.gain(50);
   playerHealth = playerMaxHealth;
   updateCombatHUD();
 
@@ -2796,11 +2821,13 @@ const TRIAL_NAMES = { offence: 'OFFENCE', magic: 'MAGIC', defence: 'DEFENCE' };
 function completeTrial(kind) {
   trials[kind] = true;
   attrs[kind] = Math.min(ATTR_MAX, attrs[kind] + TRIAL_LEVELS);
-  playerXP += 30;
+  rpg.gain(30);
 
   let msg = `${TRIAL_NAMES[kind]} PATH COMPLETE — LV ${attrs[kind]}  +30 XP`;
 
   if (kind === 'magic') {
+    if(rpg.has('bolt'))rpg.sp++;
+    rpg.known.add('bolt');
     spiritUnlocked = true;
     msg += '\nSPIRIT BOLT UNLOCKED — PRESS R';
   }
@@ -2900,20 +2927,23 @@ function spawnBolt(from, to) {
   const len = dir.length();
 
   const mesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.12, len, 6),
+    new THREE.SphereGeometry(0.23,16,12),
     new THREE.MeshBasicMaterial({
       color: 0x8fe3ff, transparent: true, opacity: 0.9,
       blending: THREE.AdditiveBlending, depthWrite: false
     })
   );
 
-  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.position.copy(a);
+  mesh.scale.y=3.2;
+  mesh.material.color.multiplyScalar(4);
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0, 1, 0), dir.normalize()
   );
 
   scene.add(mesh);
-  boltBeams.push({ mesh, life: 0.2 });
+  const duration=THREE.MathUtils.clamp(len/40,0.16,0.42);
+  boltBeams.push({mesh,a,b,duration,life:duration});
 }
 
 function castSpiritBolt() {
@@ -2964,7 +2994,7 @@ function castSpiritBolt() {
   boltCooldown = 0.9;
 
   spawnBolt(player.position, target.model.position);
-  terrain.impact(target.model.position);
+  if(!regionId)terrain.impact(target.model.position);
   domino.resolveHit(target, attrBonus.boltDamage()); // bolts trigger resonance too
   updateAttrHUD();
 }
@@ -3007,7 +3037,6 @@ window.addEventListener('keydown', (event) => {
 
 function updateTraining(delta) {
   trainTime += delta;
-  boltCooldown = Math.max(0, boltCooldown - delta);
   grounds.update(delta, trainTime);
 
   if (playerRecovering) {
@@ -3035,14 +3064,7 @@ function updateTraining(delta) {
     trainer.rotation.y = TRAINER_HOME_ROT;
   }
 
-  // Spirit regen.
-  if (spiritUnlocked && spirit < attrBonus.maxSpirit()) {
-    spirit = Math.min(attrBonus.maxSpirit(), spirit + SPIRIT_REGEN * delta);
-    updateAttrHUD();
-  }
-
-  guardRing.visible = isGuarding();
-
+  guardRing.visible = isGuarding()||rpg.shield>0||rpg.rush>0;
   // Idle animation: floating crystal, dummy flash.
   crystal.rotation.y += delta * 0.8;
   crystal.position.y = 1.7 + Math.sin(trainTime * 1.5) * 0.12;
@@ -3053,20 +3075,6 @@ function updateTraining(delta) {
   dummyFlash = Math.max(0, dummyFlash - delta);
   strawMat.emissiveIntensity = dummyFlash > 0 ? dummyFlash * 3 : 0;
   dummy.rotation.z = dummyFlash > 0 ? Math.sin(dummyFlash * 50) * 0.08 : 0;
-
-  // Bolt beams fade out.
-  for (let i = boltBeams.length - 1; i >= 0; i--) {
-    const b = boltBeams[i];
-    b.life -= delta;
-    b.mesh.material.opacity = Math.max(0, (b.life / 0.2) * 0.9);
-
-    if (b.life <= 0) {
-      scene.remove(b.mesh);
-      b.mesh.geometry.dispose();
-      b.mesh.material.dispose();
-      boltBeams.splice(i, 1);
-    }
-  }
 
   // Magic trial: channel without moving.
   if (magicTrial.active) {
@@ -3220,7 +3228,11 @@ function renderJournal() {
     '<div style="color:#d7b77e;font-family:Georgia,serif;letter-spacing:2px;' +
     'margin-bottom:10px;">JOURNAL — CLUES ' + cluesFound() + '/' + clues.length + '</div>';
 
-  if (entries) html+='<h3>Willowmere evidence</h3>'+entries+'<h3>Shenlong Peak</h3>';
+  for(const posting of postings.values())if(posting.quests.length){
+    html+='<h3>'+regions[posting.id].name+'</h3>'+posting.quests.map(q=>'<p style="margin-bottom:9px"><b>'+q.title+'</b><br>'+
+      (q.index===0?'Meet '+q.giver.name:q.index===1?q.task:q.index===2?'Report to '+q.giver.name:'Completed ✓')+'</p>').join('');
+  }
+  if (entries) html+='<h3>Evidence</h3>'+entries+'<h3>Shenlong Peak</h3>';
   const found = clues.filter((c) => c.found);
 
   if (found.length === 0) {
@@ -3410,7 +3422,7 @@ function startRyujinDialogue() {
 
 function finishRyujinReport() {
   rjStage = 'done';
-  playerXP += 100;
+  rpg.gain(100);
 
   for (const k of ['offence', 'magic', 'defence']) {
     attrs[k] = Math.min(ATTR_MAX, attrs[k] + 1);
@@ -3433,6 +3445,7 @@ function finishRyujinReport() {
 function examineClue(c) {
   startStory(c.title.toUpperCase(), [c.text], () => {
     c.found = true;
+    rpg.gain(25);
     renderJournal();
 
     const n = cluesFound();
@@ -3513,9 +3526,9 @@ function updateStory(delta) {
   const showClues = rjStage !== 'locked' && rjStage !== 'available';
 
   clues.forEach((c, i) => {
-    c.group.visible = showClues;
-    c.marker.visible = showClues && !c.found;
-
+    const sense=rpg.sense>0&&flatDist(player.position,c.group.position)<(rpg.has('echo')?65:32);
+    c.group.visible = showClues||sense;
+    c.marker.visible = (showClues||sense)&&!c.found;
     if (c.marker.visible) {
       c.marker.rotation.y += delta * 1.5;
       c.marker.position.y = 3.4 + Math.sin(storyTime * 2 + i) * 0.2;
@@ -4703,7 +4716,7 @@ function startBlessing() {
   }
   if (spiritUnlocked) spirit = attrBonus.maxSpirit();
   playerHealth = playerMaxHealth;
-  playerXP += 200;
+  rpg.gain(200);
   updateCombatHUD();
   updateAttrHUD();
 
@@ -4992,14 +5005,15 @@ function updateRyu(delta) {
 const locationLabel = document.querySelector('#hud .location');
 let prologue = createPrologue(scene,lighting.climate,quest=>{
   valleyEvidence.push(quest);
-  playerXP+=40;
+  rpg.gain(40);
+  rpg.add('tonic');
   updateCombatHUD();
 });
 player.position.copy(prologue.start);
 if (import.meta.env.DEV) {
   const view=new URLSearchParams(location.search).get('view');
   const valleyViews={ church:[0,-26,0], village:[98,-49,-Math.PI/2], mill:[112,-99,0],
-    dining:[21,-31,0], stairs:[-12,-48,Math.PI], loft:[0,-26,0,8], facade:[0,23,0],
+    selection:[0,-69,0], dining:[21,-31,0], stairs:[-12,-48,Math.PI], loft:[0,-26,0,8], facade:[0,23,0],
     cottage:[91,-60,0], smithhouse:[150,2,-Math.PI/2], dorm:[-19,-25,Math.PI/2,8],
     pasture:[179,-41,0], forge:[165,13,0], orchard:[115,25,0], baker:[106,-47.6,0] };
   if (Object.hasOwn(valleyViews,view)) {
@@ -5015,29 +5029,195 @@ spiritHUD.style.display = 'none';
 missionObjective.textContent = prologue.step.task;
 locationLabel.textContent = 'AXIOM ORPHANAGE';
 
-function enterPass() {
-  if (valleyEvidence.length) {
-    ryujinDialogue.available.splice(3,0,'You brought evidence from Willowmere. Let me see it.',
-      ...valleyEvidence.map(q=>q.evidence),'Keep the originals. We need to find out what reached the shrine.');
-  }
-  prologue?.remove();
-  prologue = null;
-  const views = {
-    pass: [0, 52], shrine: [-7.2, -150.4, -0.42], dojo: [48.45, -34.5, -0.14],
-    hall: [-12, -115, Math.PI / 2], market: [0, 4]
+const postings=new Map();
+let firstSeal=0;
+let mountainTask='Speak to the guide at the first market stalls.';
+const fitted=()=>!!rpg.bag[regions[regionId].weapon];
+const danger=()=>getLiveEnemies().some(e=>flatDist(e.model.position,player.position)<13);
+function profileState(){
+  const a=stats();
+  const blocked=prologue?'Choose your village at the church altar first.':summitActive?'Finish the summit encounter first.':
+    !fitted()?'Visit '+regions[regionId].smith+' at the forge to open the roads.':
+    danger()||attackCooldown>0?'Leave combat before travelling.':
+    magicTrial.active||braceTrial.active?'Finish the trial before travelling.':'';
+  return {hp:playerHealth,maxHp:a.hp,mp:spirit,maxMp:a.spirit,stats:a,
+    allowed:gameStarted&&!dialogueOpen&&!playerRecovering&&!prologue?.mapOpen&&journal.style.display!=='block',
+    corruption:domino.getStatus().corruption,region:prologue?'AXIOM':regions[regionId].name,
+    current:regionId,blockTravel:blocked,
+    restore(h,m){playerHealth=Math.min(a.hp,playerHealth+h);spirit=Math.min(a.spirit,spirit+m);}
   };
-  const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('view');
-  const [x,z,yaw = 0] = Object.hasOwn(views, preview) ? views[preview] : views.pass;
-  player.position.set(x, floorHeight(x,z,terrain), z);
-  player.rotation.y = Math.PI + yaw;
-  cameraYaw = yaw;
-  cameraPitch = 0.08;
+}
+function syncProfile(){
+  const a=stats();
+  playerHealth=Math.min(a.hp,playerHealth+Math.max(0,a.hp-playerMaxHealth));
+  playerMaxHealth=a.hp;
+  movementSpeed=a.speed;
+  spirit=Math.min(a.spirit,spirit);
+  spiritUnlocked=rpg.has('bolt');
+  updateCombatHUD();
+  updateAttrHUD();
+}
+function travel(id,ceremony=false){
+  if(ceremony){
+    firstSeal=id;
+    prologue.choose(id);
+    missionObjective.textContent=prologue.step.task;
+    return;
+  }
+  if(frontier && regionId===0 && fitted())mountainTask=missionObjective.textContent;
+  frontier?.setVisible(false);
+  regionId=id;
+  document.getElementById('enemyName').textContent='FOREST IMP';
+  if(!postings.has(id))postings.set(id,buildRegion(scene,id));
+  frontier=postings.get(id);
+  frontier.setVisible(true);
+  if(id)player.position.set(0,0,frontier.offset+23);
+  else player.position.set(0,floorHeight(0,52,terrain),52);
+  cameraYaw=0;
+  cameraPitch=0.08;
+  player.rotation.y=Math.PI;
+  combatHUD.style.display='none';
+  interactionPrompt.style.display='none';
+  journal.style.display='none';
+  sequence=null;
+  rpg.rush=0;
+  missionObjective.textContent=frontier.objective(rpg)?.task??(id?'Open Roads with K and travel to Shenlong Peak.':mountainTask);
+  locationLabel.textContent=regions[id].name.toUpperCase();
   updateCamera(1);
-  playerCombatHUD.style.display = '';
-  spiritHUD.style.display = '';
-  missionObjective.textContent = z > 12 ? 'Cross the bridge and find the village guide.' : 'Find the guide at the first market stalls.';
-  locationLabel.textContent = 'SHENLONG PASS';
-  interactionPrompt.style.display = 'none';
+}
+folio=createFolio(rpg,profileState,syncProfile,travel);
+function enterPass(){
+  if(valleyEvidence.length)ryujinDialogue.available.splice(3,0,'You brought evidence from Willowmere. Let me see it.',
+    ...valleyEvidence.map(q=>q.evidence),'Keep the originals. We need to find out what reached the shrine.');
+  prologue?.remove();
+  prologue=null;
+  playerCombatHUD.style.display='';
+  spiritHUD.style.display='';
+  travel(firstSeal);
+  if(import.meta.env.DEV){
+    const view=new URLSearchParams(location.search).get('view');
+    const places={pass:[0,52],shrine:[-7.2,-150.4,-0.42],dojo:[48.45,-34.5,-0.14],hall:[-12,-115,Math.PI/2],market:[0,4],smith:[13,6],ember:[0,22,0,1],tide:[0,22,0,2]};
+    if(Object.hasOwn(places,view)){
+      const [x,z,yaw=0,id=0]=places[view];
+      if(id)travel(id);
+      player.position.set(x,id?0:floorHeight(x,z,terrain),frontier.offset+z);
+      cameraYaw=yaw;
+      player.rotation.y=Math.PI+yaw;
+      updateCamera(1);
+    }
+  }
+}
+function finishVisit(q){
+  if(q){
+    valleyEvidence.push(q);
+    ryujinDialogue.available.splice(3,0,'A report from '+regions[regionId].name+'? '+q.evidence);
+  }else{
+    playerHealth=playerMaxHealth;
+    spirit=stats().spirit;
+    if(!regionId&&!missionActive&&!missionCompleted)missionObjective.textContent=mountainTask;
+  }
+  syncProfile();
+}
+function updatePosting(dt,time){
+  const pos=player.position;
+  for(const a of frontier.actors){
+    const dx=pos.x-a.x,dz=pos.z-frontier.offset-a.z,d=Math.hypot(dx,dz);
+    if(d<0.9){
+      pos.x=a.x+0.9*dx/(d||1);
+      pos.z=frontier.offset+a.z+(d?0.9*dz/d:0.9);
+    }
+  }
+  const hit=raw=>{
+    const dmg=applyGuard(raw);
+    playerHealth=Math.max(0,playerHealth-dmg);
+    showCombatMessage('-'+dmg+' VITALITY',0.7);
+    updateCombatHUD();
+  };
+  frontier.update(pos,rpg,dt,time,domino,hit,dialogueOpen);
+  const nearby=frontier.nearby(pos);
+  if(!dialogueOpen&&nearby){
+    interactionPrompt.textContent='E  —  '+(nearby.name??nearby.title);
+    interactionPrompt.style.display='block';
+  }else if(regionId)interactionPrompt.style.display='none';
+  if(!fitted()||regionId){
+    const goal=frontier.objective(rpg);
+    const task=goal?goal.task+'  ·  '+Math.round(Math.hypot(pos.x-goal.x,pos.z-frontier.offset-goal.z))+' m':'K · Roads — Continue at Shenlong Peak.';
+    if(missionObjective.textContent!==task)missionObjective.textContent=task;
+  }
+  if(frontier.inside(pos))locationLabel.textContent=regions[regionId].smith.toUpperCase()+'’S FORGE';
+  if(regionId){
+    if(playerHealth<=0){
+      playerHealth=playerMaxHealth;
+      domino.onPlayerRecovered();
+      pos.set(0,0,frontier.offset+18);
+      rpg.iframes=2;
+      sequence=null;
+      showCombatMessage('THE WATCH CARRIED YOU HOME',2);
+      updateCombatHUD();
+    }
+    const closest=getLiveEnemies().sort((a,b)=>flatDist(a.model.position,pos)-flatDist(b.model.position,pos))[0];
+    if(closest && flatDist(closest.model.position,pos)<16){
+      combatHUD.style.display='block';
+      document.getElementById('enemyName').textContent=closest.name;
+      document.getElementById('enemyHealthFill').style.width=100*closest.health/closest.maxHealth+'%';
+    }else combatHUD.style.display='none';
+  }
+}
+const trace=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.4,6,12),new THREE.MeshBasicMaterial({
+  transparent:true,opacity:0.57,color:0x74efff,depthWrite:false,depthTest:false}));
+scene.add(trace);
+trace.visible=false;
+function updateSkills(dt){
+  for(let i=boltBeams.length-1;i>=0;i--){
+    const b=boltBeams[i];
+    b.life-=dt;
+    b.mesh.position.lerpVectors(b.a,b.b,Math.min(1,1-b.life/b.duration));
+    b.mesh.material.opacity=Math.min(1,Math.max(0,b.life*20));
+    if(b.life<=0){
+      scene.remove(b.mesh);
+      b.mesh.geometry.dispose();
+      b.mesh.material.dispose();
+      boltBeams.splice(i,1);
+    }
+  }
+  rpg.tick(dt);
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  boltCooldown=Math.max(0,boltCooldown-dt);
+  const a=stats();
+  spirit=Math.min(a.spirit,spirit+dt*a.regen);
+  const label='STAMINA '+Math.ceil(rpg.stamina)+' / '+a.stamina;
+  if(staminaLabel.textContent!==label)staminaLabel.textContent=label;
+  staminaBar.style.setProperty('--fill',Math.round(100*rpg.stamina/a.stamina)+'%');
+  guardRing.visible=isGuarding()||rpg.shield>0||rpg.rush>0;
+  swing(dt);
+  updateAttrHUD();
+  trace.visible=false;
+  if(!rpg.sense)return;
+  const goals=regionId?frontier.quests.filter(q=>q.index<2).map(q=>new THREE.Vector3(q.x,0,q.z+frontier.offset)):
+    clues.filter(c=>!c.found).map(c=>c.group.position);
+  const next=goals.sort((u,v)=>flatDist(player.position,u)-flatDist(player.position,v))[0];
+  if(next && flatDist(player.position,next)<(rpg.has('echo')?65:32)){
+    trace.visible=true;
+    trace.position.copy(next);
+    trace.position.y+=3;
+  }
+}
+function updateOutpost(dt,time,startX,startZ){
+  const pos=player.position;
+  pos.x=THREE.MathUtils.clamp(pos.x,-42,42);
+  pos.y=0;
+  pos.z=frontier.offset+THREE.MathUtils.clamp(pos.z-frontier.offset,-41,39);
+  resolveCollisions(pos,PLAYER_RADIUS,[frontier.colliders]);
+  domino.update(dt);
+  if(combatMessageTimer>0 && (combatMessageTimer-=dt)<=0)combatMessage.style.display='none';
+  const z=pos.z-frontier.offset;
+  locationLabel.textContent=(regions[regionId].name+(z<-23?' · North gate':Math.abs(pos.x)>24?' · Outer ward':' · Square')).toUpperCase();
+  updatePosting(dt,time);
+  rpg.discover(locationLabel.textContent);
+  for(const e of getLiveEnemies())resolveCollisions(e.model.position,0.61,[frontier.colliders]);
+  updateLocomotion(dt,Math.hypot(pos.x-startX,pos.z-startZ));
+  updateCamera(dt);
+  lighting.render(pos);
 }
 
 // Own the opening's input until the handoff, so a single E cannot also fire a
@@ -5047,7 +5227,40 @@ window.addEventListener('keydown', event => {
     if (!['Enter','KeyP'].includes(event.code)) event.stopImmediatePropagation();
     return;
   }
-  if (!prologue) return;
+  const code=event.code;
+  if(folio.active){
+    event.stopImmediatePropagation();
+    if(!event.repeat)folio.key(code);
+    return;
+  }
+  if(['KeyK','KeyI','Escape'].includes(code)&&profileState().allowed){
+    event.stopImmediatePropagation();
+    if(!event.repeat)folio.open(code==='KeyI'?2:0);
+    return;
+  }
+  if(!prologue){
+    if(journal.style.display==='block'){
+      if(code==='KeyJ')return;
+      event.stopImmediatePropagation();
+      if(code==='Escape')journal.style.display='none';
+      return;
+    }
+    if(dialogueOpen||playerRecovering){
+      if(code==='KeyJ')event.stopImmediatePropagation();
+      return;
+    }
+    if(code==='KeyE'&&!event.repeat&&!summitActive){
+      const entry=frontier.nearby(player.position);
+      if(entry||!fitted()){
+        event.stopImmediatePropagation();
+        if(entry && (entry===frontier.smith || fitted()))frontier.interact(entry,rpg,startStory,finishVisit);
+        else folio.notify('Visit '+regions[regionId].smith+' in the forge first.');
+        return;
+      }
+    }
+    if(!event.repeat)technique(code);
+    return;
+  }
   if (event.code==='KeyJ' && !dialogueOpen && !prologue.mapOpen) return;
   if (journal.style.display==='block') {
     if (event.code==='Escape') journal.style.display='none';
@@ -5064,7 +5277,10 @@ window.addEventListener('keydown', event => {
     advanceStory();
   } else {
     prologue.converse(player.position,startStory,next=>{
-      if (next) missionObjective.textContent=next.task;
+      if (next) {
+        missionObjective.textContent=next.task;
+        if(prologue.selecting)folio.open(3,true);
+      }
       else enterPass();
     });
   }
@@ -5075,6 +5291,7 @@ function updateOpening(delta, time, startX, startZ) {
   const paused=!gameStarted || journal.style.display==='block' || prologue.mapOpen;
   prologue.update(player.position,paused?0:delta,time,cameraYaw,storyIndex);
   const district=prologue.district(player.position);
+  if(gameStarted && !district.includes('COTTAGE'))rpg.discover(district);
   if (locationLabel.textContent !== district) locationLabel.textContent = district;
   const near = !dialogueOpen && !prologue.mapOpen && journal.style.display!=='block' && prologue.nearby(player.position);
   if (near) {
@@ -5112,9 +5329,12 @@ function animate() {
 
   clock.update();
   const delta = Math.min(clock.getDelta(), 0.05);
+  folio.opener.hidden=!gameStarted||dialogueOpen||playerRecovering||!!prologue?.mapOpen;
+  if(folio.active || (!prologue && journal.style.display==='block'))return;
   const reading=prologue && (prologue.mapOpen || journal.style.display==='block');
   lighting.climate.update(gameStarted && !dialogueOpen && !reading ? delta : 0,
-    player.position,prologue?.sheltered ?? false,summitActive,gameStarted);
+    player.position,prologue?.sheltered ?? frontier?.inside(player.position) ?? false,summitActive,gameStarted);
+  if(!prologue)updateSkills(delta);
   const startX = player.position.x, startZ = player.position.z;
 
   const forward = new THREE.Vector3(
@@ -5131,7 +5351,7 @@ function animate() {
 
   const moveDirection = new THREE.Vector3();
 
-  if (gameStarted && !playerRecovering && !reading && !(prologue && dialogueOpen)) {
+  if (gameStarted && !playerRecovering && !reading && !dialogueOpen) {
     if (keys['KeyW']) moveDirection.add(forward);
     if (keys['KeyS']) moveDirection.sub(forward);
     if (keys['KeyD']) moveDirection.add(right);
@@ -5140,7 +5360,10 @@ function animate() {
 
   isMoving = moveDirection.lengthSq() > 0;
 
-  if (isMoving) {
+  if(rpg.rush>0&&!prologue&&!dialogueOpen&&!playerRecovering){
+    isMoving=true;
+    player.position.addScaledVector(dashDirection,Math.min(delta*18,0.9));
+  }else if (isMoving) {
     moveDirection.normalize();
 
     const speed = keys.ShiftLeft || keys.ShiftRight ? 1.85 : movementSpeed;
@@ -5156,12 +5379,16 @@ function animate() {
     updateOpening(delta, clock.getElapsed(), startX, startZ);
     return;
   }
+  if(regionId){
+    updateOutpost(delta,clock.getElapsed(),startX,startZ);
+    return;
+  }
   if (!summitActive) {
     player.position.x = THREE.MathUtils.clamp(player.position.x, -95, 131);
     player.position.z = THREE.MathUtils.clamp(player.position.z, -190, 58);
   }
   updateLocation();
-  // Solid world: slide along houses, mountains, props and villagers.
+  if(!summitActive)resolveCollisions(player.position,PLAYER_RADIUS,[frontier.colliders]);
   resolveCollisions(player.position, PLAYER_RADIUS);
   resolveAgainstVillagers(player.position, PLAYER_RADIUS);
 
@@ -5184,6 +5411,10 @@ function animate() {
   updateStory(delta);
   updateRyu(delta);
   const elapsed = clock.getElapsed();
+  if(!summitActive){
+    updatePosting(delta,elapsed);
+    rpg.discover(locationLabel.textContent);
+  }
   animateRiver(elapsed);
   updateVillagers(delta, elapsed);
   poseActor(guide, elapsed, delta);

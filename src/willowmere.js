@@ -3,6 +3,7 @@ import { kit, point, stone, stoneMaps, ink, cedar, brass, lamp, vermilion } from
 import { createSoilMaps } from './surfaces.js';
 import { furnishCottage, room } from './interiors.js';
 import { hub, mill, orchard, pasture, forge } from './valley.js';
+import { buildForge } from './forge.js';
 
 const thatch=new THREE.MeshStandardMaterial({ ...createSoilMaps('thatch'), color:0xc99852,roughness:1 });
 const lime=new THREE.MeshStandardMaterial({ ...stoneMaps,color:0xf5dfb7,roughness:1 });
@@ -232,23 +233,8 @@ export function buildWillowmere(root,block,inspect) {
   block(ox-1.75,oz+5,5.83,1.21,1);
   inspect(ox,oz+5,'APPLE CRATES',['“For the Sisters.” There are little peck marks in the softest fruit.']);
   const [fx,fz]=forge;
-  for (const s of [-1,1]) {
-    for (const z of [fz-8,fz+2]) {
-      k.pole(cedar,fx+s*6,2.3,z,0.24,5);
-      block(fx+s*6,z,0.51,0.51,5);
-    }
-    k.cube(ink,fx+s*3.32,5.36,fz-3,7.1,0.31,12.2,[0,0,-s*0.31]);
-  }
-  k.cube(stone,fx,1.13,fz-7,4.5,2.4,2.5);
-  k.cube(stone,fx,5,fz-7.4,2.55,7.6,1.92);
-  k.cube(ink,fx,1.56,fz-5.65,2.9,1.34,0.33);
-  k.cube(lamp,fx,1.48,fz-5.45,2.31,0.74,0.11);
-  block(fx,fz-7,4.6,3.3,8);
-  k.pole(cedar,fx+2,0.45,fz-1,0.65,1.08);
-  k.cube(iron,fx+2,1.19,fz-1,0.69,0.5,0.54);
-  k.cube(iron,fx+2,1.51,fz-1,1.64,0.25,0.64);
-  block(fx+2,fz-1,1.6,0.7,1.64);
-  inspect(fx+2,fz-1,'ANVIL',['Three unfinished brass clasps bear the same markings as the seals at the church.']);
+  const forgeUpdate=buildForge(root,fx,fz-3,3,block);
+  inspect(fx+2,fz-2.13,'ANVIL',['Three unfinished brass clasps bear the same markings as the seals at the church.']);
   k.finish();
-  return time=>{rotor.rotation.z=time*0.28;};
+  return (time,dt)=>{rotor.rotation.z=time*0.28;forgeUpdate(time,dt);};
 }

@@ -52,6 +52,7 @@ export function createTerrain(scene, forest, trail, distanceToSegment) {
     const clearing = Math.hypot(x - forest.x, z - forest.z) - forest.clearing - 1;
     let edge = Math.min(
       Math.max(ax - 6, Math.abs(z + 80) - 100),
+      Math.max(Math.abs(x-14)-7,Math.abs(z-3)-6),
       distanceToSegment(x, z, 0, 14, 0, 55) - 3.7,
       distanceToSegment(x, z, 7, -37, 41, -37) - 1.9,
       Math.max(ax - 21, Math.abs(z + 30) - 19),

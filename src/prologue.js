@@ -9,6 +9,7 @@ import { buildValley, extent, places } from './valley.js';
 import { buildWillowmere, homeAt } from './willowmere.js';
 import { farmLife } from './farmLife.js';
 import { createValleyMap } from './valleyMap.js';
+import { regions } from './progression.js';
 // Keep the cloister beyond the mountain camera's far plane. Both share the
 // character controller, daylight, shadow map and depth postprocessing.
 const origin = 650;
@@ -109,7 +110,7 @@ export function createPrologue(scene,climate,onReward) {
   sights.push({name:'MAX',target:max,lines:['I’ll wait here. Go on, talk to Sister.']});
   const patrols=new Map();
   for (const [id,[name,x,z,robe,accent,portrait,build,scale,prop,,line]] of residents.entries()) {
-    const target=actor({name,robe,accent,portrait,build,scale,prop,
+    const target=actor({name:prop==='hammer'?'ELDER':name,robe,accent,portrait,build:prop==='hammer'?1.52:build,scale:prop==='hammer'?0.71:scale,prop,
       apron:prop==='apron'||prop==='hammer',cap:prop==='apron',hat:prop==='basket'},x,z);
     target.position.y=height(x,z);
     patrols.set(target,{id,x,z});
@@ -122,17 +123,33 @@ export function createPrologue(scene,climate,onReward) {
         'Sister is waiting under the arch. Come on.'] },
     { name: 'SISTER', task: 'Meet Sister at the church doors.', target: sister,
       lines: ['I used to count your muddy footprints all the way down this aisle. Today you walk it for the last time.',
-        'Three villages have sent their seals to AXIOM. Stand before them. One will answer for each of you.'] },
+        'Three villages have sent their seals to AXIOM. Stand before them. When the light reaches you, choose where to swear your oath.'] },
     { name: 'THE SELECTION', task: 'Reach the seals. The east aisle leads to Willowmere.', x: 0, z: altarZ+3,
       lines: ['The second seal burns amber. Max steps forward.',
-        '“Max, the second village has chosen you. You will train there to defend its people against monsters.”',
-        'The first seal shines blue. Its light pools at your feet.',
-        '“Shenlong Peak has chosen you. Go to Ryujin, the Dragon Emperor.”'] },
+        '“Max, Emberwatch has chosen you. Train with its watch and hold the pass against monsters.”',
+        'Blue for the dragon, amber for the wolf, violet for the heron. Three lights pool at your feet.',
+        '“Cael, hold out your hand. Which village will you serve first?”'] },
     { name: 'MAX', task: 'Say goodbye to Max to leave the valley.', target: max,
       lines: ['Different roads, then. Here. Half a bun for the climb.',
         'Write to me when you reach the peak. I want to know what a dragon looks like.'] }
   ];
-  let stage = 0;
+  let stage = 0, seal=0;
+  if(import.meta.env?.DEV && new URLSearchParams(location.search).get('view')==='selection'){
+    stage=2;
+    churchRoutes.delete(max);
+    max.position.set(-1.85,0,altarZ+3);
+  }
+  function choose(id){
+    seal=id;
+    const place=regions[id];
+    steps[3].task='Speak to Max to depart for '+place.name+'.';
+    steps[3].lines=[
+      'The '+place.seal+' seal. You’re going to '+place.name+'! Find '+place.smith+' at the forge before you head out.',
+      id===1?'I’ll go ahead with the night watch. Meet me in the square after you get your sword.':
+        id===2?'Look for our crest on the harbour crates. I’ll keep an eye on the road at Emberwatch.':
+        'Different roads, then. Here. Half a bun for the climb. Write to me when you meet Ryujin.'
+    ];
+  }
   let speaker=null;
   const ray = new THREE.Ray(), hit = new THREE.Vector3();
   function clearSight(p,t,d) {
@@ -257,7 +274,7 @@ export function createPrologue(scene,climate,onReward) {
       (Math.abs(p.x)<5.9&&localZ>=-18&&localZ<=-7);
     p.y=footprint?churchFloor(p.x,localZ,p.y):height(p.x,localZ);
     roomLight(p.x,p.y,localZ);
-    turnMill(time);
+    turnMill(time,dt);
     animals(time,dt,p.x,localZ);
     if (map.open) {
       const objectives=quests.map(q=>{
@@ -305,11 +322,12 @@ export function createPrologue(scene,climate,onReward) {
     for (const [i, mesh] of seals.entries()) {
       mesh.rotation.y = time + i;
       mesh.position.y = 2.8 + Math.sin(time * 1.8 + i) * 0.13;
-      const chosen = speaker===steps[2] ? (line<2?1:0) : stage===3 ? 0 : -1;
+      const chosen = speaker===steps[2] ? (line<2?1:Math.floor(time*1.4)%3) : stage===3 ? seal : -1;
       mesh.material.emissiveIntensity = i === chosen ? 4 : 1.2;
     }
   }
   return { start:point(0,height(0,26),origin+26), origin, quests, nearby, converse, update, district, frameResident, constrainCamera,
+    choose, get selecting(){return stage===3;},
     colliders:p=>p.y>7.44?upper:lower,
     get sheltered(){return sheltered;},
     get mapOpen() { return map.open; },
