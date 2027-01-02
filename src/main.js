@@ -1,3 +1,4 @@
+import {arts,basics,createMagic} from './magic.js';
 import {witnessLines} from './witnesses.js';
 import {doorway,shell,updateDoors,toggleDoor,indoorCamera} from './doors.js';
 import * as THREE from 'three';
@@ -955,7 +956,7 @@ const rpg=createProgression((...args)=>{
   updateCombatHUD();
 });
 const hero=createHero(player,rpg);
-function updateLocomotion(dt,distance){hero.update(dt,distance,isGuarding(),lighting.climate.raining);}
+function updateLocomotion(dt,distance){hero.update(dt,distance,isGuarding(),lighting.climate.raining,magic.infusion);}
 document.getElementById('loading').classList.add('hidden');
 
 // ============================
@@ -1828,6 +1829,7 @@ const cuts={
 let sequence=null;
 function performAttack(kind='basic'){
   if(attackCooldown>0||dialogueOpen||playerHealth<=0||playerRecovering||prologue||folio.active)return;
+  if(rpg.rush||magic.active("casting"))return;
   if(!rpg.weapon) return folio.notify('Equip a weapon at the forge or in your pack.');
   if(kind!=='basic'&&!rpg.has(kind))return folio.notify('Learn this technique in Skills.');
   if(kind==='fury'&&rpg.fury>0)return folio.notify('Dragon’s Fury · '+Math.ceil(rpg.fury)+'s');
@@ -1837,38 +1839,71 @@ function performAttack(kind='basic'){
   rpg.counter=0;
   attackCooldown=cd*(kind==='basic'&&rpg.has('quick')?0.7:1)*(rpg.weapon==='cleaver'?1.15:1);
   if(kind==='fury')rpg.fury=12;
-  sequence={kind,mult:counter?2:mult,remaining:count,t:0,period:count===1?0.48:0.287};
-  swing(0);
+  const period=Math.min(attackCooldown/count,kind==='heavy' ? .77 : .54);
+  sequence={kind,mult:counter?2:mult,remaining:count,t:period/2,period,weapon:rpg.weapon,windup:true};
+  hero.play(kind,period);
 }
 function swing(dt){
   if(!sequence)return;
-  if(playerRecovering||dialogueOpen||playerHealth<=0){sequence=null;return;}
+  if(playerRecovering||dialogueOpen||playerHealth<=0||sequence.weapon!==rpg.weapon||rpg.rush){sequence=null;return;}
   sequence.t-=dt;
   if(sequence.t>0)return;
   const {kind,mult,period}=sequence;
-  sequence.t+=period;
+  sequence.t+=period/2;
+  sequence.windup=!sequence.windup;
+  if(sequence.windup){
+    hero.play(kind,period);
+    return;
+  }
   if(--sequence.remaining===0)sequence=null;
-  hero.play(kind,period);
   const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
   if(!regionId && trainingStrike(forward))return;
   const area=kind==='whirl'||kind==='fury';
   const crit=Math.random()*100<stats().crit;
   const damage=Math.round(stats().attack*mult*(crit?(rpg.has('precision')?2:1.5):1));
-  if(ryuHit(forward,damage,area?6:4.5,area?-2:0.1))return;
+  if(ryuHit(forward,damage+(magic.active("infuse")?stats().bolt:0),area?6:4.5,area?-2:0.1))return;
   const targets=getLiveEnemies().filter(enemy=>{
     const dir=enemy.model.position.clone().sub(player.position);
     dir.y=0;
     return dir.length()<=(area?5.6:4)&&(area||forward.dot(dir.normalize())>0.15);
   }).sort((a,b)=>flatDist(player.position,a.model.position)-flatDist(player.position,b.model.position));
   for(const target of targets){
-    if(!target.defeated) domino.resolveHit(target,damage);
+    if(!target.defeated){
+      domino.resolveHit(target,damage);
+      magic.strike(target.model.position,stats().bolt);
+    }
     if(!area)break;
   }
   if(crit&&targets.length)folio.notify('Critical strike');
 }
 const dashDirection=new THREE.Vector3();
+function castArt(row){
+  const [id,name,key,cost]=row;
+  if(key!=='B' && !rpg.has(id))return folio.notify('Learn '+name+' in K · Magic');
+  if(magic.active(id))return folio.notify(name+' · '+Math.ceil(magic.remaining(id))+'s');
+  if(magic.active('casting')||attackCooldown>0||sequence||rpg.rush||cameraHook)return;
+  if(spirit<cost)return folio.notify('Not enough spirit');
+  if(id==='mend' && playerHealth>=playerMaxHealth)return folio.notify('Already at full health');
+  if(id==='breathe' && rpg.stamina>=stats().stamina)return folio.notify('Stamina is full');
+  if(!magic.cast(row,stats().bolt,dashDirection,pos=>{
+    if(!regionId&&!summitActive)terrain.impact(pos);
+  }))return folio.notify('No target in range');
+  spirit-=cost;
+  if(id==='mend')playerHealth=Math.min(playerMaxHealth,playerHealth+26+2*(rpg.attributes.Spirit-1));
+  if(id==='breathe')rpg.stamina=Math.min(stats().stamina,rpg.stamina+40);
+  if(key==='B'){
+    hero.play(id,.67);
+    attackCooldown=.67;
+  }
+  updateCombatHUD();
+  updateAttrHUD();
+  folio.notify(name);
+}
+
 function technique(code){
   if(dialogueOpen||playerRecovering||playerHealth<=0||prologue)return;
+  const row=[...basics,...(arts[rpg.weapon]??[])].find(spell=>code==='Key'+spell[2]||code==='Digit'+spell[2]);
+  if(row)return castArt(row);
   const attack={Digit1:'heavy',Digit2:'triple',Digit3:'whirl',Digit4:'fury'}[code];
   if(attack)return performAttack(attack);
   const skill={Digit5:'shield',Digit6:'dash',KeyV:'sense',Space:'roll'}[code];
@@ -1883,7 +1918,7 @@ function technique(code){
   }else if(skill==='sense'){
     rpg.sense=10;
   }else{
-    if(rpg.roll>0)return;
+    if(rpg.roll>0||magic.active('impact')||rpg.rush)return;
     const magic=skill==='dash';
     if(!magic&&!rpg.spend(23))return folio.notify('Recover stamina');
     rpg.roll=stats().dodge;
@@ -2337,6 +2372,7 @@ function updateRecoveryParticles(delta) {
 function startPlayerRecovery() {
   if (playerRecovering) return;
 
+  magic.reset();
   playerRecovering = true;
   recoveryPhase = 'teleportOut';
   recoveryTimer = 0;
@@ -2532,8 +2568,12 @@ function isGuarding() {
 }
 
 // Call with the raw incoming damage; returns what the player actually takes.
-function applyGuard(raw) {
-  return rpg.incoming(raw,isGuarding(),playerHealth,attrs);
+function applyGuard(raw,magical=false) {
+  if(magic.defend(raw,magical))return 0;
+  const previous=rpg.shield;
+  const damage=rpg.incoming(raw,isGuarding(),playerHealth,attrs);
+  if(previous && !rpg.shield)magic.shatter(stats().bolt);
+  return damage;
 }
 
 function getLiveEnemies() {
@@ -4500,8 +4540,8 @@ function ryBeam(from, dir, len, width) {
   ryFx.push({ mesh: m, life: 0.35, max: 0.35 });
 }
 
-function ryHurtPlayer(raw) {
-  const dmg = applyGuard(raw);
+function ryHurtPlayer(raw,magical=false) {
+  const dmg = applyGuard(raw,magical);
   playerHealth = Math.max(0, playerHealth - dmg);
   updateCombatHUD();
   showCombatMessage(`${isGuarding() ? 'GUARDED ' : ''}-${dmg} VITALITY`, 0.8);
@@ -4580,10 +4620,10 @@ function ryResolveAttack(a) {
       p.x, p.z, a.from.x, a.from.z,
       a.from.x + a.dir.x * a.len, a.from.z + a.dir.z * a.len
     );
-    if (d < 1.6) ryHurtPlayer(20);
+    if (d < 1.6) ryHurtPlayer(20,true);
   } else {
     ryBurst(SUMMIT.x, SUMMIT.z, 8);
-    if (Math.hypot(p.x - SUMMIT.x, p.z - SUMMIT.z) < 8) ryHurtPlayer(18);
+    if (Math.hypot(p.x - SUMMIT.x, p.z - SUMMIT.z) < 8) ryHurtPlayer(18,true);
   }
 }
 
@@ -5037,6 +5077,7 @@ spiritHUD.style.display = 'none';
 missionObjective.textContent = prologue.step.task;
 locationLabel.textContent = 'AXIOM ORPHANAGE';
 
+const magic=createMagic(scene,player,rpg,getLiveEnemies,ryu,dealDominoDamage,ryuHit);
 const postings=new Map();
 let firstSeal=0;
 let mountainTask='Speak to the guide at the first market stalls.';
@@ -5073,6 +5114,7 @@ function travel(id,ceremony=false){
     return;
   }
   if(frontier && regionId===0 && fitted())mountainTask=missionObjective.textContent;
+  magic.reset();
   frontier?.setVisible(false);
   regionId=id;
   document.getElementById('enemyName').textContent='FOREST IMP';
@@ -5174,6 +5216,7 @@ function updatePosting(dt,time){
   if(regionId){
     if(playerHealth<=0){
       playerHealth=playerMaxHealth;
+      magic.reset();
       domino.onPlayerRecovered();
       pos.set(0,0,frontier.offset+18);
       rpg.iframes=2;
@@ -5207,6 +5250,7 @@ function updateSkills(dt){
     }
   }
   rpg.tick(dt);
+  if(!dialogueOpen && !playerRecovering)magic.update(dt,stats().bolt);
   attackCooldown=Math.max(0,attackCooldown-dt);
   boltCooldown=Math.max(0,boltCooldown-dt);
   const a=stats();

@@ -296,7 +296,7 @@ export function buildVillager(def) {
     if(def.smith && s===1){
       oval(arm,leather,0,-0.941,0.082,0.087,0.116,0.104);
       for(let i=0;i<4;i++)oval(arm,skin,-0.062,-0.89-i*0.036,0.105,0.044,0.023,0.069);
-    }else hand(arm, skin, s);
+    }else if(!def.hero)hand(arm, skin, s);
     if (armored) {
       for (let j = 0; j < 4; j++) {
         const y = 0.095 - j * 0.092;
@@ -334,6 +334,15 @@ export function buildVillager(def) {
   }
   batchParts(group);
   bindActor(group, { head, arms, legs, grip });
+  if(def.hero)for(const side of [-1,1]){
+    const open=new THREE.Group();
+    open.name=side===1?'OpenHand':'SupportHand';
+    hand(open,skin,side);
+    batchParts(open);
+    open.position.set(side*.02,.821,-.076);
+    group.getObjectByName(side===1?'Wrist.L':'Wrist.R').add(open);
+    open.userData.skin=skin;
+  }
   if(nun)sisterProps(group);
   const scale = def.scale ?? 1;
   group.scale.set(scale*(def.build ?? 1),scale,scale);

@@ -1,3 +1,4 @@
+import {arts,basics} from './magic.js';
 export const regions=[
   {name:'Shenlong Peak',seal:'Dragon',color:'#74cfec',smith:'Bo Ren',weapon:'jian',text:'Cross the lantern bridge. Train under Ryujin and follow the trail of the collared imps.'},
   {name:'Emberwatch',seal:'Wolf',color:'#f3a568',smith:'Torra',weapon:'cleaver',text:'Join Max at the basalt ramparts. Learn why the watch bells rang before the attack.'},
@@ -85,6 +86,13 @@ export function createProgression(notify=()=>{}) {
     },
     invest(name){
       if(this.ap>0 && Object.hasOwn(attributes,name)){ this.attributes[name]++; this.ap--; }
+    },
+    study(id){
+      const available=[...basics,...(arts[this.weapon]??[]).slice(1)];
+      if(!this.sp || this.has(id) || !available.some(row=>row[0]===id))return false;
+      this.known.add(id);
+      this.sp--;
+      return true;
     },
     learn(id){
       const skill=skills.get(id);

@@ -167,3 +167,14 @@
   #folio .roads svg {width:44px;margin:0}
   #folio .roads p {line-height:1.45}
 }
+
+#folio .spellbook article {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:14px; padding:16px 0; border-top:1px solid #927d5759;
+}
+#folio .spellbook h2 {margin:16px 0}
+#folio .spellbook h3, #folio .spellbook article p {margin:0}
+#folio .spellbook > p {margin-bottom:14px}
+#folio .spellbook kbd {color:#ecc48b; font:16px monospace; border:1px solid #957952; padding:2px 6px}
+#folio .spellbook button {flex-shrink:0}
+@media(max-width:560px){#folio .spellbook article {align-items:start;flex-direction:column}}

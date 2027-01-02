@@ -1,3 +1,4 @@
+import {arts,basics} from './magic.js';
 import {stories} from './witnesses.js';
 import {createPortrait} from './portrait.js';
 import {regions,trees,schools,attributes,items} from './progression.js';
@@ -23,7 +24,7 @@ const paths=[
 const symbols=[[1,8,0,8,12,11,12,10,1,6],[9,12,10,3,11,5,9,3,2],[3,13,11,12,2,11,3,5,13]];
 const glyph=i=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
 const gear=id=>items[id]?.name??'Unequipped';
-const tabs=['Character','Skills','Inventory','Roads'];
+const tabs=['Character','Skills','Inventory','Roads','Magic'];
 export function createFolio(p,read,apply,travel){
   const menu=document.createElement('section');
   menu.id='folio';
@@ -76,6 +77,20 @@ export function createFolio(p,read,apply,travel){
       button(learned?'Learned ✓':locked?'Locked':'Learn · 1 point','learn',id,learned||locked||!p.sp,'gold')+
       '<p>'+p.sp+' skill points available</p></div></div></div>';
   }
+  function spellbook(){
+    function list(rows){
+      return rows.map(([id,name,key,cost,cd,description])=>{
+        const innate=key==='B';
+        const known=innate||p.has(id);
+        const label=innate?'Weapon art':known?'Learned':'Learn · 1 point';
+        return '<article><div><h3><kbd>'+key+'</kbd> '+name+'</h3><small>'+cost+' spirit · '+cd+'s recovery</small>'+
+          '<p>'+description+'</p></div>'+button(label,'study',id,known||!p.sp,'gold')+'</article>';
+      }).join('');
+    }
+    const title=p.weapon?gear(p.weapon):'Equip a village sword to study its magic';
+    return '<div class="spellbook"><h2>'+title+'</h2><p>'+p.sp+' skill points · Village magic follows your equipped sword.</p>'+
+      list(arts[p.weapon]??[])+'<h2>Common spells</h2>'+list(basics)+'</div>';
+  }
   function inventory(s){
     return '<h3>Field pack <em>'+Object.keys(p.bag).length+' items</em></h3><div class="pack">'+Object.entries(p.bag).map(([id,n])=>{
       const item=items[id],on=p[item.slot]===id;
@@ -124,7 +139,7 @@ export function createFolio(p,read,apply,travel){
     const s=read();
     menu.innerHTML='<section class="page"><header><small>AXIOM &nbsp; / &nbsp; '+(choosing?'THE SELECTION':'FIELD JOURNAL')+'</small>'+
       (choosing?'<h2>Choose your village</h2>':'<nav>'+tabs.map((n,i)=>button(n,'tab',i,false,i===tab?'on':'')).join('')+'</nav>'+button('Close ×','close'))+
-      '</header><section class="paper">'+[profile,skills,inventory,roads][tab](s)+'</section></section>';
+      '</header><section class="paper">'+[profile,skills,inventory,roads,spellbook][tab](s)+'</section></section>';
     if(tab===0){
       portrait ??= createPortrait(p);
       portrait.mount(menu.querySelector('.identity'));
@@ -155,6 +170,7 @@ export function createFolio(p,read,apply,travel){
     if(action==='branch'){school=+value;selected=null;}
     if(action==='skill') selected=value;
     if(action==='point') p.invest(value);
+    if(action==='study')p.study(value);
     if(action==='learn') p.learn(value);
     if(action==='item') p.use(value,read());
     if(action==='road'){

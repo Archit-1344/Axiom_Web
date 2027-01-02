@@ -45,7 +45,10 @@ export function createSoilMaps(pattern = 'soil') {
     const grain = random();
     let h = layers[0](x, y) * 0.26 + layers[1](x, y) * 0.21
       + layers[2](x, y) * 0.2 + layers[3](x, y) * 0.24 + grain * 0.09;
-    if(pattern==='basalt'){
+    if(pattern==='forged'){
+      const fold = Math.sin(x*Math.PI/8 + layers[0](x,y)*6 + layers[1](x,y)*2);
+      h = 0.62 + 0.12*fold + 0.04*Math.sin(fold*8) + grain*0.055;
+    }else if(pattern==='basalt'){
       const pits=grain<0.08?0.16:0;
       const seam=Math.abs(layers[1](x,y)-0.49);
       h=0.17+h*0.75-pits-0.19*Math.exp(-seam*76);

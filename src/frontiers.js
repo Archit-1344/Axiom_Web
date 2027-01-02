@@ -282,7 +282,7 @@ export function buildRegion(scene,id,first=false){
     }else if(entry===smith){
       const newArrival=!p.bag[regions[id].weapon];
       const text=p.forge(id);
-      lines=[text,'You can take the other roads from your character menu. Your journal will keep your place.'];
+      lines=[text,'Press B for your sword technique. Open Magic with K to study spells, or Roads to visit another village.'];
       if(newArrival)lines.splice(1,0,story.keeper+' is asking for you. Follow the diamond, or press G to follow your other work.');
       after=()=>finish(null);
     }else if(entry.quest){
