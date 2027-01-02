@@ -28,7 +28,10 @@ function noiseLayer(size, cells, random) {
   };
 }
 
+// Treat these maps as immutable. Clone individual textures before changing UV transforms.
+const surfaces=new Map();
 export function createSoilMaps(pattern = 'soil') {
+  if(surfaces.has(pattern))return surfaces.get(pattern);
   const size = 256;
   let seed = 415;
   const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
@@ -42,7 +45,17 @@ export function createSoilMaps(pattern = 'soil') {
     const grain = random();
     let h = layers[0](x, y) * 0.26 + layers[1](x, y) * 0.21
       + layers[2](x, y) * 0.2 + layers[3](x, y) * 0.24 + grain * 0.09;
-    if (pattern === 'cedar') {
+    if(pattern==='basalt'){
+      const pits=grain<0.08?0.16:0;
+      const seam=Math.abs(layers[1](x,y)-0.49);
+      h=0.17+h*0.75-pits-0.19*Math.exp(-seam*76);
+    }else if(pattern==='salt'){
+      const crystal=Math.abs(layers[2](x,y)-0.54);
+      h=h*0.56+0.24+0.15*Math.exp(-crystal*46)+0.04*Math.cos(y*Math.PI/8);
+    }else if(pattern==='celadon'){
+      const crack=Math.abs(layers[1](x,y)-0.5);
+      h=0.52+h*0.2-0.19*Math.exp(-crack*116);
+    }else if (pattern === 'cedar') {
       const fibre = Math.sin(y * Math.PI / 4 + layers[0](x, y) * 13 + h * 2);
       h = h * 0.75 + 0.16 + 0.09 * fibre;
     } else if (pattern === 'tile') {
@@ -59,6 +72,7 @@ export function createSoilMaps(pattern = 'soil') {
       const vein = Math.abs(layers[1](x, y) - 0.48);
       h = h * 0.75 + 0.14 - 0.17 * Math.exp(-vein * 45);
     }
+    h=THREE.MathUtils.clamp(h,0,1);
     height[i] = h;
     const tone = Math.min(255, 121 + h * 174 + grain * 27);
     albedo.set([tone, tone, tone, 255], i * 4);
@@ -71,11 +85,13 @@ export function createSoilMaps(pattern = 'soil') {
     n.set(sample(x - 1, y) - sample(x + 1, y), sample(x, y - 1) - sample(x, y + 1), 0.55).normalize();
     normal.set([128 + n.x * 127, 128 + n.y * 127, 128 + n.z * 127, 255], i * 4);
   }
-  return {
+  const maps={
     map: texture(albedo, size, true),
     normalMap: texture(normal, size),
     roughnessMap: texture(roughness, size)
   };
+  surfaces.set(pattern,maps);
+  return maps;
 }
 
 // Rice paper, bamboo ribs and a brighter centre, shared by the village and shrine lamps.

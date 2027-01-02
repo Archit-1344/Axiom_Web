@@ -12,7 +12,21 @@ Max joins Emberwatch. Cael can choose any of the three villages. The first visit
 | Emberwatch | Torra | Cinder greatsword | Meet Max in the square and Bran to the northwest. Investigate the bell and the cart behind the north gate. |
 | Tideglass | Nori | Tide sabre | Cross the canal for Ari and Osa. Look for a manifest at the east jetty and a hymn stone past the north gate. |
 
-Open K and choose Roads to travel outside combat. Each village keeps its current quest stage during the session. The two new villages provide optional investigations. Take their evidence to Ryujin before his first audience. Keep this tab open while playing. Reloading starts a fresh game.
+Before leaving Willowmere, inspect the dye vat beside the eastern lane for a clue about the three seals.
+
+Open K and choose Roads to travel outside combat after your fitting. You can visit every village. The first seal grants one extra supply when you complete its local story. Progress lasts for this session. Reloading starts a fresh game.
+
+## The three investigations
+
+After the forge, follow the diamond to a local contact. Press E to hear their story and choose a plan. You can return to change it until you act at a site. Either route awards 90 XP and supplies. Visit the contact afterwards to hear what happened.
+
+| Village | Contact | Decision |
+| --- | --- | --- |
+| Shenlong Peak | Mei | Share the register with families at the prayer pavilion or preserve its seal at the Jade archive. |
+| Emberwatch | Dara | Warn the quarry families at the beacon yard or copy the collar die at the foundry. |
+| Tideglass | Sen | Guide a rescue boat from the quay or read the customs signals from the garden. |
+
+Take evidence to Ryujin in the Chief’s Hall after training. He accepts later discoveries on return visits. The three stories are optional and come together at the summit.
 
 ## Field controls
 
@@ -23,6 +37,7 @@ Open K and choose Roads to travel outside combat. Each village keeps its current
 | Right mouse drag | Turn the camera |
 | E | Speak, inspect or advance dialogue |
 | M, T | Valley map and three-hour wait during the opening |
+| G | Switch between the local investigation and other objectives after a fitting |
 | J | Journal and collected evidence |
 | K, I, Escape | Character menu, inventory, close a panel |
 | F, Q, Space | Sword attack, hold guard, dodge forward |

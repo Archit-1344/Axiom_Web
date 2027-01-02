@@ -48,6 +48,7 @@ export function plantVillage(scene, terrain, random, addTrunk) {
     const cz = 15 - random() * (nearRoad ? 151 : 193);
     for (let j = 0; j < 12; j++) {
       const x = cx + (random() - 0.5) * 4, z = cz + (random() - 0.5) * 4;
+      if (Math.abs(x)<22 && Math.abs(z+70)<5) continue;
       if (terrain.isRoad(x, z) || (Math.abs(x) < 29 && z < -139)) continue;
       if (x > 20 && x < 62 && z > -56 && z < -24) continue;
       if (x > -40 && x < -19 && Math.abs(z + 115) < 11) continue;
@@ -58,7 +59,7 @@ export function plantVillage(scene, terrain, random, addTrunk) {
   }
 
   const trees = [[-10, -8], [11, -9], [-18, -6], [20, -3], [-22, -33], [23, -30],
-    [12, -55], [-14, -59], [-10, -76], [17, -70], [10, -85], [-11, -87]];
+    [12, -55], [-14, -59], [-12, -79], [19, -79], [10, -85], [-11, -87]];
   const branches = batch(new THREE.CylinderGeometry(0.12, 0.24, 1, 7), trees.length * 6);
   const crowns = batch(new THREE.IcosahedronGeometry(1, 1), trees.length * 11, { flatShading: true });
   branches.castShadow = crowns.castShadow = true;

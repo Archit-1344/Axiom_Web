@@ -1,3 +1,4 @@
+import { releaseReflections } from './market.js';
 import * as THREE from 'three';
 import { buildVillager, animateFace } from './characters.js';
 import { poseActor } from './rig.js';
@@ -335,5 +336,5 @@ export function createPrologue(scene,climate,onReward) {
     colliders:p=>p.y>7.44?upper:lower,
     get sheltered(){return sheltered;},
     get mapOpen() { return map.open; },
-    toggleMap:map.toggle, remove:()=>{map.remove();scene.remove(root);},get step(){return steps[stage];} };
+    toggleMap:map.toggle, remove:()=>{map.remove();releaseReflections(root);root.visible=false;scene.remove(root);},get step(){return steps[stage];} };
 }

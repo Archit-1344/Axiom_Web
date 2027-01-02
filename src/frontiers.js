@@ -1,3 +1,6 @@
+import {buildDistrict} from './districts.js';
+import {createStory} from './witnesses.js';
+import {items,regions} from './progression.js';
 import {marketLane,reflect,cafe} from './market.js';
 import {shell} from './doors.js';
 import * as THREE from 'three';
@@ -6,7 +9,6 @@ import {createSoilMaps} from './surfaces.js';
 import {buildVillager,animateFace} from './characters.js';
 import {poseActor} from './rig.js';
 import {buildForge,dwarf} from './forge.js';
-import {regions} from './progression.js';
 import {buildImp,animateImp} from './creatures.js';
 
 const paths=[
@@ -31,7 +33,7 @@ function landscape(root,k,block,id){
   const plaster=new THREE.MeshStandardMaterial({...stoneMaps,color:coast?0xffe0ab:0x856d62});
   const soil=new THREE.PlaneGeometry(180,180,120,120).rotateX(-Math.PI/2);
   const pos=soil.attributes.position;
-  const ground=new THREE.Mesh(soil,new THREE.MeshStandardMaterial({...createSoilMaps(),vertexColors:true}));
+  const ground=new THREE.Mesh(soil,new THREE.MeshStandardMaterial({...createSoilMaps(coast?'salt':'basalt'),vertexColors:true}));
   const colors=[],sand=new THREE.Color(coast?0xc6b37c:0x62433b),road=new THREE.Color(coast?0xf4d99d:0xbf8051);
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i),d=Math.max(Math.abs(x),Math.abs(z));
@@ -199,7 +201,7 @@ function landscape(root,k,block,id){
   }
 }
 
-export function buildRegion(scene,id){
+export function buildRegion(scene,id,first=false){
   const root=new THREE.Group(),offset=id*1250;
   root.position.z=offset;
   root.name=regions[id].name;
@@ -222,6 +224,10 @@ export function buildRegion(scene,id){
     actors.push(entry);
     return entry;
   }
+  const story=createStory(id,first);
+  const illuminate=buildDistrict(root,id,story,block);
+  const keeper=actor(story.keeper,story.x,story.z,story.kind,[0x456756,0x994d35,0x26758c][id]);
+  const sites=story.paths.map((path,index)=>({...path,name:path.site,index}));
   const smith=actor(regions[id].smith,fx-1.47,fz+1.25,'smith');
   const quests=paths[id].map(([title,name,task,intro,evidence,end,x,z],i)=>{
     const giver=actor(name,i?-12:2,i?-13:-6,id===1?(i?'wolf':'human'):(i?'stag':'fox'),i?0x673b40:0x31577b);
@@ -245,22 +251,39 @@ export function buildRegion(scene,id){
   root.add(marker);
   let speaker=null;
   const inside=p=>Math.abs(p.x-fx)<6 && Math.abs(p.z-offset-fz)<5.3;
+  const interactions=[...actors,...quests,...sites];
   function nearby(p){
     const z=p.z-offset;
     let closest=null,range=3.65;
-    for(const entry of [...actors,...quests]){
+    for(const entry of interactions){
       if(entry===smith&&!inside(p))continue;
       const d=Math.hypot(entry.x-p.x,entry.z-z);
       if(d<range){range=d;closest=entry;}
     }
     return closest;
   }
-  function interact(entry,p,start,finish){
+  function interact(entry,p,start,finish,decide){
     speaker=entry.model;
     let lines=entry.lines,after=()=>{};
-    if(entry===smith){
+    if(entry===keeper){
+      lines=story.done?[story.path.aftermath,story.reported?'Thank you for telling Ryujin.': 'Ryujin should hear this. You’ll find him at the Chief’s Hall.']:[story.opening];
+      if(!story.done)after=()=>decide(story);
+    }else if(sites.includes(entry)){
+      if(story.done)lines=[story.choice===entry.index?story.path.evidence:'The choice has been made. '+story.path.evidence];
+      else if(story.choice!==entry.index)lines=['Speak to '+story.keeper+' about this place. You can change your plan there.'];
+      else{
+        lines=[entry.result,story.title+' · 90 XP · '+story.count+' × '+items[entry.item].name];
+        after=()=>{
+          if(!story.resolve(entry.index,p))return;
+          illuminate(entry.index);
+          finish(story);
+        };
+      }
+    }else if(entry===smith){
+      const newArrival=!p.bag[regions[id].weapon];
       const text=p.forge(id);
       lines=[text,'You can take the other roads from your character menu. Your journal will keep your place.'];
+      if(newArrival)lines.splice(1,0,story.keeper+' is asking for you. Follow the diamond, or press G to follow your other work.');
       after=()=>finish(null);
     }else if(entry.quest){
       const q=entry.quest;
@@ -278,8 +301,9 @@ export function buildRegion(scene,id){
     }
     start(entry.name??entry.title,lines,()=>{speaker=null;after();});
   }
-  function objective(p){
+  function objective(p,includeStory=true){
     if(!p.bag[regions[id].weapon])return {x:smith.x,z:smith.z,task:(id?'Enter the forge on the right. ':'Cross the bridge to the forge on the right. ')+'Speak to '+smith.name+'.'};
+    if(includeStory && story.tracking && !story.done)return story.goal;
     const q=quests.find(q=>q.index===1||q.index===2)??quests.find(q=>!q.index);
     if(!q)return null;
     if(q.index===1)return q;
@@ -289,10 +313,14 @@ export function buildRegion(scene,id){
     const z=player.z-offset;
     forge(time,dt);
     for(const {model,x,z:v} of actors){
-      if(Math.hypot(x-player.x,v-z)<5) {
+      const range=Math.hypot(x-player.x,v-z);
+      if(range<5) {
         const a=Math.atan2(player.x-x,z-v)-model.rotation.y;
         model.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-9*dt));
       }
+      model.visible=range<68;
+      if(!model.visible || (range>27 && Math.floor(time*12)===model.userData.poseTick))continue;
+      model.userData.poseTick=Math.floor(time*12);
       poseActor(model,time+x,dt);
       animateFace(model,time,speaker===model);
     }
@@ -324,6 +352,6 @@ export function buildRegion(scene,id){
       animateImp(e.model,time,e.cool>1.42?1:0);
     }
   }
-  return {id,root,offset,colliders,forge,actors,quests,smith,enemies,inside,nearby,interact,objective,update,
+  return {id,root,offset,story,colliders,forge,actors,quests,smith,enemies,inside,nearby,interact,objective,update,
     get speaker(){return speaker;},setVisible(v){root.visible=v;for(const e of enemies)e.model.visible=v&&!e.defeated;}};
 }

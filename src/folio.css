@@ -141,3 +141,29 @@
   #folio .profile { grid-template-columns: 1fr }
   #folio .profile .numbers { grid-template-columns: repeat(3,1fr) }
 }
+
+#folio .roads .lead { border-left: 2px solid var(--ink); padding: 2px 10px; margin: 3px 0 }
+#folio .lead b, #folio .decision small { color: var(--ink) }
+#folio .roads .lead p, #folio .roads small + p { font-size: 12px; line-height: 1.55 }
+#folio .choices { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:22px 0 }
+#folio .choices article { padding:20px; background:#09161d99; border:1px solid #907c5899; display:flex; flex-direction:column }
+#folio .choices h3 { margin:4px 0 }
+#folio .choices small { text-transform:uppercase; letter-spacing:2px }
+#folio .choices strong { font-size:17px; margin-top:auto; padding:16px 0 }
+#folio .choices button:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+@media(max-width:800px) {
+  #folio .roads article .lead { grid-column:2/4 }
+  #folio .roads article svg { grid-row:1/5 }
+}
+@media(max-width:580px) {
+  #folio .choices {grid-template-columns:1fr}
+}
+#localLead {display:block; margin-top:7px; font-size:12px; line-height:1.5; color:#ffdb95}
+#localLead:empty {display:none}
+#folio .roadHint {margin:0 0 16px; color:#e6c791; font-size:13px}
+#folio .roads button:focus-visible {outline:2px solid var(--ink);outline-offset:3px}
+@media(max-height:740px) and (min-width:801px) {
+  #folio .roads article {gap:7px;padding:15px}
+  #folio .roads svg {width:44px;margin:0}
+  #folio .roads p {line-height:1.45}
+}

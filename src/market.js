@@ -1,32 +1,82 @@
 import * as THREE from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {ink,lamp,brass,cedar,stone,point,kit} from './architecture.js';
+import {ink,lamp,brass,cedar,stone,point,kit,stoneMaps} from './architecture.js';
 
 const mirrors=[];
+const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Box3();
+let scheduled;
 export function reflect(root,w,d,y,z,sea=false){
   const mirror=new Reflector(new THREE.PlaneGeometry(w,d),{
-    textureWidth:512,textureHeight:512,multisample:0,clipBias:0.002,color:sea?0x9cbac5:0xbab9b6
+    textureWidth:sea?448:320,textureHeight:sea?448:320,multisample:0,clipBias:0.002,color:sea?0x9cbac5:0xbab9b6
   });
   mirror.rotation.x=-Math.PI/2;
   mirror.position.set(0,y,z);
   mirror.material.transparent=true;
   mirror.material.depthWrite=false;
+  mirror.geometry.computeBoundingBox();
   mirror.material.uniforms.amount={value:0};
-  mirror.material.fragmentShader='uniform float amount;\n'+mirror.material.fragmentShader.replace(
-    'blendOverlay( base.rgb, color ), 1.0','blendOverlay( base.rgb, color ), amount');
+  mirror.material.uniforms.relief={value:stoneMaps.normalMap};
+  mirror.material.uniforms.seconds={value:0};
+  mirror.material.fragmentShader=`
+    uniform float amount, seconds;
+    uniform sampler2D relief;
+    varying vec2 pattern;
+  `+mirror.material.fragmentShader.replace('vec4 base = texture2DProj( tDiffuse, vUv );',`
+    vec2 slope=texture2D(relief,pattern+vec2(seconds,0.)).rg-.5;
+    vec2 reflected=vUv.xy/vUv.w+slope*.025;
+    vec4 base=texture2D(tDiffuse,clamp(reflected,.001,.999));
+  `).replace('blendOverlay( base.rgb, color ), 1.0','blendOverlay( base.rgb, color ), amount');
+  mirror.material.vertexShader='varying vec2 pattern;\n'+mirror.material.vertexShader.replace(
+    'vUv = textureMatrix','pattern=position.xy*.19; vUv = textureMatrix');
   const draw=mirror.onBeforeRender;
+  const entry={mirror,sea,last:-Infinity};
   mirror.onBeforeRender=function(renderer,scene,camera){
-    if(renderer.getRenderTarget()===this.userData.frame)draw.call(this,renderer,scene,camera);
+    if(scheduled!==entry || renderer.getRenderTarget()!==entry.frame)return;
+    scheduled=null;
+    draw.call(this,renderer,scene,camera);
+    entry.last=performance.now();
+    this.material.uniforms.amount.value=sea?0.48:0.29;
   };
   root.add(mirror);
-  mirrors.push({mirror,sea});
+  mirrors.push(entry);
+  return mirror;
 }
 
-export function wetSurfaces(frame,raining,hdr){
-  for(const {mirror,sea} of mirrors){
-    mirror.userData.frame=frame;
-    mirror.visible=hdr && (sea || raining);
-    mirror.material.uniforms.amount.value=sea?0.51:0.32;
+// Willowmere leaves the scene permanently at the end of the opening.
+export function releaseReflections(root){
+  for(let i=mirrors.length-1;i>=0;i--){
+    const entry=mirrors[i];
+    if(entry.mirror.parent!==root)continue;
+    if(scheduled===entry)scheduled=null;
+    root.remove(entry.mirror);
+    entry.mirror.geometry.dispose();
+    entry.mirror.dispose();
+    mirrors.splice(i,1);
+  }
+}
+
+// Reuse the last projected texture between refreshes. Budget one extra scene
+// pass across all visible planes, including when the market road is wet.
+export function wetSurfaces(frame,raining,hdr,camera){
+  const now=performance.now();
+  camera.updateMatrixWorld();
+  view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  scheduled=null;
+  for(const entry of mirrors){
+    const {mirror,sea}=entry;
+    entry.frame=frame;
+    mirror.updateWorldMatrix(true,false);
+    bounds.copy(mirror.geometry.boundingBox).applyMatrix4(mirror.matrixWorld);
+    const range=sea?65:36;
+    mirror.visible=hdr && (sea||raining) && mirror.parent.visible &&
+      camera.position.y>bounds.max.y && bounds.distanceToPoint(camera.position)<range && view.intersectsBox(bounds);
+    if(!mirror.visible){
+      mirror.material.uniforms.amount.value=0;
+      entry.last=-Infinity;
+      continue;
+    }
+    mirror.material.uniforms.seconds.value=sea?now*0.000042:0;
+    if(now-entry.last>=42 && (!scheduled||entry.last<scheduled.last))scheduled=entry;
   }
 }
 

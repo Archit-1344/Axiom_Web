@@ -31,6 +31,8 @@ export function createClimate(scene, sun, ambient, sky, direction, shafts) {
   }));
   const lights=Array.from({length:12},()=>new THREE.Vector3());
   const world=new THREE.Vector3();
+  let sampleAt=0;
+  const lastFocus=new THREE.Vector3(Infinity,0,0);
   rain.material.onBeforeCompile=shader=>{
     shader.uniforms.lamps={value:lights};
     shader.vertexShader='uniform vec3 lamps[12]; varying float scatter;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -81,15 +83,21 @@ export function createClimate(scene, sun, ambient, sky, direction, shafts) {
     uniforms.elapsed.value=seconds;
     shafts.directLight.value=(0.06+0.94*day)*(1-cover*0.84);
     rain.visible=shower>0.01 && !sheltered && !summit;
+    state.wet=shower>0.25 && !summit;
     state.raining=rain.visible && shower>0.25;
     if (rain.visible) {
-      const nearest=[];
-      for(const {parent,position} of lanterns){
-        parent.localToWorld(world.copy(position));
-        if(world.distanceToSquared(focus)<900)nearest.push(world.clone());
+      if(seconds>=sampleAt || lastFocus.distanceToSquared(focus)>4){
+        lastFocus.copy(focus);
+        sampleAt=seconds+0.24;
+        const nearest=[];
+        for(const {parent,position} of lanterns){
+          if(!parent.visible)continue;
+          parent.localToWorld(world.copy(position));
+          if(world.distanceToSquared(focus)<900)nearest.push(world.clone());
+        }
+        nearest.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus));
+        lights.forEach((light,i)=>nearest[i]?light.copy(nearest[i]):light.set(0,-1000,0));
       }
-      nearest.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus));
-      lights.forEach((light,i)=>nearest[i]?light.copy(nearest[i]):light.set(0,-1000,0));
       rain.position.set(focus.x,focus.y-1,focus.z);
       rain.material.opacity=0.44*shower;
       for (let i=0;i<drops.length;i+=6) {

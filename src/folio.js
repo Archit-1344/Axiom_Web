@@ -1,3 +1,4 @@
+import {stories} from './witnesses.js';
 import {createPortrait} from './portrait.js';
 import {regions,trees,schools,attributes,items} from './progression.js';
 import './folio.css';
@@ -83,11 +84,39 @@ export function createFolio(p,read,apply,travel){
         '<small>'+item.detail+'</small></div>'+(id==='ore'?'':button(item.slot?on?'Remove':'Equip':'Use','item',id,disabled))+'</article>';
     }).join('')+'</div><p>F to strike · Q to guard · Space to dodge. Visit a dwarf to rest or temper a weapon.</p>';
   }
+  let decision=null;
+  function decide(story){
+    decision=story;
+    portrait?.stop();
+    menu.hidden=false;
+    const options=story.paths.map((path,index)=>
+      '<article><small>'+path.site+'</small><h3>'+path.name+'</h3><p>'+path.detail+'</p><strong>'+
+      '90 XP · '+story.count+' × '+items[path.item].name+'</strong>'+button('Follow this lead','choose',index,false,'gold')+'</article>'
+    ).join('');
+    menu.innerHTML='<section class="page"><header><small>'+story.keeper+'</small>'+
+      button('Decide later · Esc','close')+'</header><section class="paper decision"><h2>'+story.title+
+      '</h2><p>'+story.question+'</p><div class="choices">'+options+
+      '</div><p>You can change your plan here until you act at one of the sites.</p></section></section>';
+    menu.querySelector('[data-do=choose]').focus();
+  }
   function roads(s){
     if(!choosing && s.blockTravel) return '<div class="lore">'+glyph(5)+'<h2>Roads closed</h2><p>'+s.blockTravel+'</p></div>';
-    return '<div class="roads">'+regions.map((v,i)=>'<article style="--ink:'+v.color+'" class="'+(confirm===i?'selected':'')+'">'+glyph(i+6)+'<small>SEAL 0'+(i+1)+' &nbsp; / &nbsp; '+v.seal+'</small><h2>'+v.name+'</h2><p>'+v.text+'</p><small>'+v.smith+' · '+items[v.weapon].name+'</small>'+
-      button(!choosing&&i===s.current?'Here':confirm===i?'Confirm journey':choosing?'Choose seal':'Travel','road',i,!choosing&&i===s.current,'gold')+'</article>').join('')+'</div><p>'+
-      (choosing?'Max has sworn to Emberwatch. Choose your first posting. Meet the smith there to open the other roads.':'Equipment and quests travel with you. Continue the main story at Shenlong Peak.')+'</p>';
+    const cards=regions.map((v,i)=>{
+      const here=!choosing&&i===s.current;
+      const local=s.visits[i];
+      const story=stories[i];
+      const status=choosing?story.place:local?.done?'✓ '+local.path.name:local?.path?.site??story.place;
+      const action=here?'Here':confirm===i?'Confirm journey':choosing?'Choose seal':'Travel';
+      return '<article style="--ink:'+v.color+'" class="'+(confirm===i?'selected':'')+'">'+
+        glyph(i+6)+'<small>'+v.seal+' · '+status+'</small><h2>'+v.name+'</h2><p>'+v.text+'</p>'+
+        '<div class="lead"><b>'+story.title+'</b><p>'+(local?.done?local.path.evidence:
+          story.paths.map(path=>path.name).join(' or '))+'</p></div>'+
+        '<small>'+v.smith+' · '+items[v.weapon].name+'</small><p>'+items[v.weapon].detail+'</p>'+
+        button(action,'road',i,here,'gold')+'</article>';
+    });
+    const hint=choosing?'Max goes to Emberwatch. Your first village gives one extra supply for its local story. Other roads open after your fitting.':
+      'Your first seal · '+regions[s.firstSeal].name+'. Press G to switch objectives. Follow the main story at Shenlong Peak.';
+    return '<p class="roadHint">'+hint+'</p><div class="roads">'+cards.join('')+'</div>';
   }
   let portrait;
   function render(){
@@ -101,7 +130,7 @@ export function createFolio(p,read,apply,travel){
       portrait.mount(menu.querySelector('.identity'));
     }
   }
-  function close(){portrait?.stop();menu.hidden=true;choosing=false;confirm=null;opener.blur();}
+  function close(){decision=null;portrait?.stop();menu.hidden=true;choosing=false;confirm=null;opener.blur();}
   function open(index=0,ceremony=false){
     if(!ceremony&&!read().allowed) return;
     choosing=ceremony;
@@ -109,12 +138,19 @@ export function createFolio(p,read,apply,travel){
     tab=index;
     menu.hidden=false;
     render();
+    if(choosing)menu.querySelector('[data-do=road]').focus({preventScroll:true});
   }
   menu.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
     const {do:action,value}=b.dataset;
     if(action==='close') return close();
+    if(action==='choose' && decision){
+      decision.choose(Number(value));
+      notify(decision.path.name+' · '+decision.path.site);
+      close();
+      return;
+    }
     if(action==='tab'){tab=+value;confirm=null;}
     if(action==='branch'){school=+value;selected=null;}
     if(action==='skill') selected=value;
@@ -133,10 +169,15 @@ export function createFolio(p,read,apply,travel){
     apply();
     const scroll=menu.querySelector('.paper').scrollTop;
     render();
+    if(action==='road')menu.querySelectorAll('[data-do=road]')[confirm].focus({preventScroll:true});
     menu.querySelector('.paper').scrollTop=action==='tab'?0:scroll;
   };
   opener.onclick=()=>open();
-  return {open,notify,opener,get active(){return !menu.hidden;},key(code){
+  return {open,notify,decide,opener,get active(){return !menu.hidden;},key(code){
+    if(decision){
+      if(code==='Escape')close();
+      return;
+    }
     if(choosing)return;
     if(code==='Escape'||code==='KeyK')close();
     else if(code==='KeyI')open(2);

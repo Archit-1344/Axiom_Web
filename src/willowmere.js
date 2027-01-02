@@ -1,3 +1,4 @@
+import { reflect } from './market.js';
 import {stair} from './abbey.js';
 import {doorway} from './doors.js';
 import * as THREE from 'three';
@@ -115,10 +116,50 @@ export function homeAt(x,z,pad=0) {
   });
 }
 
+// The church orders three colours of wool. An unmarked fourth run dries
+// alongside them, foreshadowing the erased seal at the Jade archive.
+function dyeYard(root,k,block,inspect){
+  const x=131,z=-54;
+  const wool=new THREE.MeshStandardMaterial({...createSoilMaps('thatch'),roughness:1});
+  for(const side of [-1,1]){
+    k.pole(cedar,x+side*4,1.9,z-1,0.133,4);
+    k.lantern(x+side*4,3.18,z-0.7,0.71);
+    block(x+side*4,z-1,0.3,0.3,4);
+    k.pole(cedar,x+side*3,0.53,z+0.59,0.65,1.2);
+    for(const y of [0.14,0.93])k.pole(iron,x+side*3,y,z+0.59,0.68,0.1);
+    block(x+side*3,z+0.59,1.36,1.36,1.2);
+  }
+  k.cube(cedar,x,3.57,z-1,8.4,0.14,0.17);
+  const colours=[0x488d83,0xb9492e,0x376c97,0x4e395b];
+  for(let i=0;i<4;i++){
+    const u=x+1.89*(i-1.5);
+    for(let j=-4;j<=4;j++){
+      const v=z-1+0.065*Math.cos(j*1.5);
+      k.cube(wool,u+j*0.179,2.38,v,0.211,2.39,0.06,0.48*Math.sin(j*1.5),colours[i]);
+      k.cube(wool,u+j*0.179,1.34,v+0.012,0.211,0.063,0.075,0.48*Math.sin(j*1.5),0xffcf79);
+    }
+    if(i!==3)k.emit(k.ring,brass,u,2.48,z-0.87,0.37,0.37,0.6);
+  }
+  block(x,z-1,7.48,0.18,3.6);
+  k.cube(stone,x,0.32,z+0.5,4.1,0.84,1.64);
+  for(const side of [-1,1]){
+    k.cube(stone,x,0.82,z+0.5+side*0.74,4.1,0.21,0.16);
+    k.cube(stone,x+side*1.98,0.82,z+0.5,0.14,0.21,1.36);
+  }
+  block(x,z+0.5,4.1,1.64,0.94);
+  k.cube(ink,x,0.78,z+0.5,3.84,0.04,1.36);
+  reflect(root,3.82,1.32,0.805,z+0.5,true).position.x=x;
+  inspect(x,z+1.4,'DYER’S MARKS',[
+    'Three bolts of wool carry a seal each. The last bolt is still wet. Someone has picked the gold thread out of it.',
+    'A receipt lies under the vat. “Church of AXIOM. Four colours, as every winter. Show only three at Selection.”'
+  ]);
+}
+
 export function buildWillowmere(root,block,inspect) {
   const k=kit(root);
   homes.forEach(([x,z,angle],i)=>cottage(root,k,block,x,z,angle,i));
 
+  dyeYard(root,k,block,inspect);
   const [hx,hz]=hub;
   // An open well with a suspended bucket marks the centre of the spokes.
   k.pole(ink,hx,0.34,hz,1.84,0.87);

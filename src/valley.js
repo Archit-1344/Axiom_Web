@@ -136,6 +136,7 @@ export function buildValley(parent,block,homeAt=()=>-1) {
     let index=0;
     for (let j=0;j<1100;j++) {
       const x=(a+random())*48, z=(b+random())*48;
+      if (Math.abs(x-131)<5 && Math.abs(z+54)<2.4) continue;
       if (roadDistance(x,z)<2.4 || (Math.abs(x)<33 && z>-82 && z<10) ||
           (x>80 && homeAt(x,z,0.96)>=0)) continue;
       matrix.makeRotationY(j).setPosition(x,height(x,z)-0.03,z);

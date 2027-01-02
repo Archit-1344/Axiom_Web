@@ -1,3 +1,4 @@
+import {witnessLines} from './witnesses.js';
 import {doorway,shell,updateDoors,toggleDoor,indoorCamera} from './doors.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -3176,6 +3177,12 @@ journal.style.cssText =
 document.getElementById('game').appendChild(journal);
 
 const valleyEvidence=[];
+const localLead=document.createElement('span');
+localLead.id='localLead';
+missionObjective.after(localLead);
+function completedStories(){
+  return [...postings.values()].map(posting=>posting.story).filter(story=>story.done);
+}
 function renderJournal() {
   const entries=(prologue?.quests ?? valleyEvidence).map((q,i)=>{
     const complete=q.index===q.stages.length;
@@ -3191,11 +3198,21 @@ function renderJournal() {
     '<div style="color:#d7b77e;font-family:Georgia,serif;letter-spacing:2px;' +
     'margin-bottom:10px;">JOURNAL — CLUES ' + cluesFound() + '/' + clues.length + '</div>';
 
-  for(const posting of postings.values())if(posting.quests.length){
-    html+='<h3>'+regions[posting.id].name+'</h3>'+posting.quests.map(q=>'<p style="margin-bottom:9px"><b>'+q.title+'</b><br>'+
-      (q.index===0?'Meet '+q.giver.name:q.index===1?q.task:q.index===2?'Report to '+q.giver.name:'Completed ✓')+'</p>').join('');
+  for(const posting of postings.values()){
+    const story=posting.story;
+    const step=story.done?story.path.evidence:story.path?
+      story.path.name+' · '+story.path.site+'. Return to '+story.keeper+' to change your plan.':'Meet '+story.keeper+'.';
+    html+='<h3>'+regions[posting.id].name+'</h3><p style="margin-bottom:9px;color:#efce95">'+
+      (story.done?'✓ ':'')+story.title+'<br>'+step+'</p>';
+    if(!posting.quests.length)continue;
+    html+=posting.quests.map(q=>'<p style="margin-bottom:9px"><b>'+q.title+'</b><br>'+
+      (q.index===0?'Meet '+q.giver.name:q.index===1?q.task:q.index===2?'Report to '+q.giver.name:'✓ '+q.evidence)+'</p>').join('');
   }
-  if (entries) html+='<h3>Evidence</h3>'+entries+'<h3>Shenlong Peak</h3>';
+  if(completedStories().some(s=>!s.reported)){
+    html+='<p>Bring your findings to Ryujin in the Chief’s Hall after training.</p>';
+  }
+  if (entries) html+='<h3>Willowmere evidence</h3>'+entries;
+  html+='<h3>Shenlong clues</h3>';
   const found = clues.filter((c) => c.found);
 
   if (found.length === 0) {
@@ -3380,7 +3397,25 @@ function startRyujinDialogue() {
     onEnd = finishRyujinReport;
   }
 
-  startStory('RYUJIN', ryujinDialogue[rjStage], onEnd);
+  const lines=[...ryujinDialogue[rjStage]];
+  const reports=[];
+  if(rjStage!=='locked'){
+    for(const posting of postings.values()){
+      for(const quest of posting.quests){
+        if(quest.index===3 && !quest.reported){
+          reports.push(quest);
+          lines.splice(1,0,'A report from '+regions[posting.id].name+'? '+quest.evidence);
+        }
+      }
+    }
+    const witnesses=completedStories();
+    reports.push(...witnesses.filter(story=>!story.reported));
+    lines.splice(1,0,...witnessLines(witnesses));
+  }
+  startStory('RYUJIN',lines,()=>{
+    for(const report of reports)report.reported=true;
+    onEnd?.();
+  });
 }
 
 function finishRyujinReport() {
@@ -3443,10 +3478,7 @@ function nearbyClue() {
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'KeyE' || event.repeat || playerRecovering) return;
 
-  if (dialogueOpen) {
-    if (dialogueMode === 'story') advanceStory();
-    return;
-  }
+  if (dialogueOpen) return;
 
   if (magicTrial.active || braceTrial.active) return;
 
@@ -4840,7 +4872,15 @@ function updateRyu(delta) {
     if (ryu.t > 1.6) {
       cineLock(false);
       ryu.stage = 'intro';
-      startStory('RYU', RYU_INTRO, () => startRiddle(1));
+      const witnesses=completedStories();
+      const lines=[...RYU_INTRO];
+      if(witnesses.length){
+        const first=postings.get(firstSeal)?.story;
+        const action=first?.done?first:witnesses[0];
+        lines.splice(2,0,'I heard what you did at the '+action.path.site+'. '+action.path.evidence);
+        if(witnesses.length===3)lines.splice(3,0,'A name, a binding and a passage. Now you know how the Church moves its children. Ask yourself why it fears the ones who can choose.');
+      }
+      startStory('RYU', lines, () => startRiddle(1));
     }
   } else if (ryu.stage === 'blessing') {
     ryu.t += delta;
@@ -4982,7 +5022,7 @@ if (import.meta.env.DEV) {
   const view=new URLSearchParams(location.search).get('view');
   const valleyViews={ church:[0,-26,0], village:[98,-49,-Math.PI/2], mill:[112,-99,0],
     selection:[0,-69,0], dining:[21,-31,0], stairs:[-12,-48,Math.PI], loft:[0,-26,0,8], facade:[0,23,0],
-    cottage:[91,-60,0], smithhouse:[150,2,-Math.PI/2], dorm:[-19,-25,Math.PI/2,8],
+    dyer:[131,-49,0], cottage:[91,-60,0], smithhouse:[150,2,-Math.PI/2], dorm:[-19,-25,Math.PI/2,8],
     pasture:[179,-41,0], forge:[165,13,0], orchard:[115,25,0], baker:[106,-47.6,0] };
   if (Object.hasOwn(valleyViews,view)) {
     const [x,z,yaw,y=0]=valleyViews[view];
@@ -5011,7 +5051,7 @@ function profileState(){
   return {hp:playerHealth,maxHp:a.hp,mp:spirit,maxMp:a.spirit,stats:a,
     allowed:gameStarted&&!dialogueOpen&&!playerRecovering&&!prologue?.mapOpen&&journal.style.display!=='block',
     corruption:domino.getStatus().corruption,region:prologue?'AXIOM':regions[regionId].name,
-    current:regionId,blockTravel:blocked,
+    current:regionId,firstSeal,visits:regions.map((_,i)=>postings.get(i)?.story),blockTravel:blocked,
     restore(h,m){playerHealth=Math.min(a.hp,playerHealth+h);spirit=Math.min(a.spirit,spirit+m);}
   };
 }
@@ -5036,7 +5076,7 @@ function travel(id,ceremony=false){
   frontier?.setVisible(false);
   regionId=id;
   document.getElementById('enemyName').textContent='FOREST IMP';
-  if(!postings.has(id))postings.set(id,buildRegion(scene,id));
+  if(!postings.has(id))postings.set(id,buildRegion(scene,id,id===firstSeal));
   frontier=postings.get(id);
   frontier.setVisible(true);
   if(id)player.position.set(0,0,frontier.offset+23);
@@ -5049,7 +5089,8 @@ function travel(id,ceremony=false){
   journal.style.display='none';
   sequence=null;
   rpg.rush=0;
-  missionObjective.textContent=frontier.objective(rpg)?.task??(id?'Open Roads with K and travel to Shenlong Peak.':mountainTask);
+  localLead.textContent='';
+  missionObjective.textContent=frontier.objective(rpg,false)?.task??(id?'Open Roads with K and travel to Shenlong Peak.':mountainTask);
   locationLabel.textContent=regions[id].name.toUpperCase();
   updateCamera(1);
 }
@@ -5077,8 +5118,7 @@ function enterPass(){
 }
 function finishVisit(q){
   if(q){
-    valleyEvidence.push(q);
-    ryujinDialogue.available.splice(3,0,'A report from '+regions[regionId].name+'? '+q.evidence);
+    folio.notify(q.title+' · Evidence recorded in J');
   }else{
     playerHealth=playerMaxHealth;
     spirit=stats().spirit;
@@ -5107,10 +5147,28 @@ function updatePosting(dt,time){
     interactionPrompt.textContent='E  —  '+(nearby.name??nearby.title);
     interactionPrompt.style.display='block';
   }else if(regionId)interactionPrompt.style.display='none';
+  const story=frontier.story;
+  let lead='';
+  if(fitted() && !story.done && !dialogueOpen){
+    const goal=story.goal;
+    if(goal){
+      const dx=goal.x-pos.x,dz=goal.z+frontier.offset-pos.z;
+      const angle=Math.atan2(dx,-dz)+cameraYaw;
+      const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8];
+      lead=arrow+' '+goal.task+' · '+Math.round(Math.hypot(dx,dz))+' m · G to switch';
+    }else lead='G · Track '+story.title;
+  }
+  if(localLead.textContent!==lead)localLead.textContent=lead;
   if(!fitted()||regionId){
-    const goal=frontier.objective(rpg);
+    const goal=frontier.objective(rpg,false);
     const task=goal?goal.task+'  ·  '+Math.round(Math.hypot(pos.x-goal.x,pos.z-frontier.offset-goal.z))+' m':'K · Roads — Continue at Shenlong Peak.';
     if(missionObjective.textContent!==task)missionObjective.textContent=task;
+  }
+  for(const site of story.paths){
+    if(Math.abs(pos.x-site.x)<5.5 && Math.abs(pos.z-frontier.offset-site.z)<4.5){
+      locationLabel.textContent=site.site.toUpperCase();
+      break;
+    }
   }
   if(frontier.inside(pos))locationLabel.textContent=regions[regionId].smith.toUpperCase()+'’S FORGE';
   if(regionId){
@@ -5215,14 +5273,24 @@ window.addEventListener('keydown', event => {
       return;
     }
     if(dialogueOpen||playerRecovering){
+      // Consume the last line too, before any world interaction can reopen it.
+      if(code==='KeyE' && dialogueOpen && dialogueMode==='story'){
+        event.stopImmediatePropagation();
+        if(!event.repeat && !playerRecovering)advanceStory();
+        return;
+      }
       if(code==='KeyJ')event.stopImmediatePropagation();
+      return;
+    }
+    if(code==='KeyG'&&!event.repeat&&!summitActive&&fitted()&&!frontier.story.done){
+      frontier.story.tracking=!frontier.story.tracking;
       return;
     }
     if(code==='KeyE'&&!event.repeat&&!summitActive){
       const entry=frontier.nearby(player.position);
       if(entry||!fitted()){
         event.stopImmediatePropagation();
-        if(entry && (entry===frontier.smith || fitted()))frontier.interact(entry,rpg,startStory,finishVisit);
+        if(entry && (entry===frontier.smith || fitted()))frontier.interact(entry,rpg,startStory,finishVisit,folio.decide);
         else folio.notify('Visit '+regions[regionId].smith+' in the forge first.');
         return;
       }
@@ -5388,6 +5456,7 @@ function animate() {
   updateStory(delta);
   updateRyu(delta);
   const elapsed = clock.getElapsed();
+  if(summitActive)localLead.textContent='';
   if(!summitActive){
     updatePosting(delta,elapsed);
     rpg.discover(locationLabel.textContent);

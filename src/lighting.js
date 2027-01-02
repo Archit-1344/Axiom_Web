@@ -183,7 +183,7 @@ export function createLighting(renderer, scene, camera) {
   resize();
 
   function render(focus) {
-    wetSurfaces(frame,climate.raining,hdr);
+    wetSurfaces(frame,climate.wet,hdr,camera);
     uniforms.focusDistance.value=camera.position.distanceTo(focus);
     sky.position.copy(camera.position);
     sun.target.position.copy(focus);
