@@ -123,8 +123,14 @@ export function buildCathedral(root, k, block, glass, inspect) {
       if (!underLoft) arch(k,x,z-4,4,10.2,3.45,Math.PI/2);
       if (underLoft) {
         k.cube(cedar,s*17.44,3.79,z,0.66,7.58,0.94);
-        k.cube(cedar,s*8.6,7.38,z,17.2,0.42,0.52);
+        // The west beam and brace stop at the stairwell.
+        const stairBay=s===-1 && z===-37;
+        if(stairBay){
+          k.cube(cedar,-5,7.38,z,10,0.42,0.52);
+          k.cube(cedar,-15.6,7.38,z,3.2,0.42,0.52);
+        }else k.cube(cedar,s*8.6,7.38,z,17.2,0.42,0.52);
         for (const side of [-1,1]) {
+          if(stairBay && side<0)continue;
           k.beam(cedar,point(x,5.34,z),point(x+side*2.9,7.39,z),0.18);
         }
         continue;

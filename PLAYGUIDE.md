@@ -18,7 +18,8 @@ Open K and choose Roads to travel outside combat. Each village keeps its current
 
 | Input | Action |
 | --- | --- |
-| WASD, Shift | Move, walk slowly |
+| Arrow keys, Shift | Move, walk slowly |
+| W / S, A / D | Tilt the camera up / down, orbit left / right |
 | Right mouse drag | Turn the camera |
 | E | Speak, inspect or advance dialogue |
 | M, T | Valley map and three-hour wait during the opening |

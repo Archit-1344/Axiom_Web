@@ -1,3 +1,4 @@
+import {stair} from './abbey.js';
 import {doorway} from './doors.js';
 import * as THREE from 'three';
 import { kit, point, stone, stoneMaps, ink, cedar, brass, lamp, vermilion } from './architecture.js';
@@ -63,7 +64,7 @@ function cottage(root,k,block,x,z,angle,index) {
   box(cedar,0,4.93,3.58,0.19,2.39,0.16);
 }
 
-function sign(root,block,x,z,lines,yaw=0) {
+function sign(root,block,x,z,lines,yaw=0,portalWidth=0) {
   const canvas=document.createElement('canvas');
   canvas.width=768;
   canvas.height=lines.length*106;
@@ -79,14 +80,23 @@ function sign(root,block,x,z,lines,yaw=0) {
   lines.forEach((line,i)=>ctx.fillText(line,384,i*106+72,710));
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
-  const board=new THREE.Mesh(new THREE.BoxGeometry(4.8,0.68*lines.length,0.14),new THREE.MeshStandardMaterial({map}));
-  board.position.set(x,2.56,z);
-  board.rotation.y=yaw;
-  root.add(board);
-  const support=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.16,2.68,8),cedar);
-  support.position.set(x-0.24*Math.sin(yaw),1.24,z-0.24*Math.cos(yaw));
-  root.add(support);
-  block(x,z,0.34,0.34,3);
+  const frame=new THREE.Group();
+  frame.position.set(x,0,z);
+  frame.rotation.y=yaw;
+  root.add(frame);
+  const width=portalWidth||4.8,height=0.68*lines.length;
+  const y=portalWidth?4.75+height/2:2.56;
+  const mount=kit(frame);
+  mount.cube(cedar,0,y,0,width+0.12,height+0.12,0.18);
+  for(const offset of portalWidth?[-width/2,width/2]:[0]){
+    mount.pole(cedar,offset,y/2,0,0.105,y);
+    mount.pole(brass,offset,y-height/2-0.15,0,0.125,0.12);
+    block(x+offset*Math.cos(yaw),z-offset*Math.sin(yaw),0.24,0.24,y);
+  }
+  mount.finish();
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map}));
+  face.position.set(0,y,0.094);
+  frame.add(face);
 }
 
 const half=Math.PI/2;
@@ -147,10 +157,10 @@ export function buildWillowmere(root,block,inspect) {
         0.19,0.19,0.2,0,[0xe5ad35,0xad3e21,0x749748][i%3]);
     }
   }
-  sign(root,block,21,-45.6,['WILLOWMERE  ↑'], -half);
-  sign(root,block,13,-45.8,['DINING HALL  →','WILLOWMERE  →']);
-  sign(root,block,-15.5,-45.8,['ORPHANAGE  ↑'],Math.PI);
-  sign(root,block,-8.5,-45.8,['←  DORMITORIES','←  SACRISTY']);
+  sign(root,block,21,-49,['WILLOWMERE  ↑','DINING HALL  →'],-half,6);
+  sign(root,block,12,-45.48,['DINING HALL  →','WILLOWMERE  →']);
+  sign(root,block,stair.x,stair.start,['ORPHANAGE  ↑'],Math.PI,stair.width);
+  sign(root,block,-5.6,-45.48,['←  DORMITORIES','←  SACRISTY']);
   sign(root,block,109,-54,['←  WINDMILL','↑  SHEEPFOLD','ORCHARD  →'], -half);
   sign(root,block,118,-54,['WINDMILL  ↑','SHEEPFOLD  →']);
   sign(root,block,117,-44,['ORCHARD  ↑','↖  SMITHY'],Math.PI);

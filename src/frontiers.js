@@ -215,7 +215,7 @@ export function buildRegion(scene,id){
   const forge=buildForge(root,fx,fz,id,block);
   function actor(name,x,z,kind,robe,lines){
     const model=kind==='smith'?dwarf(x,z,false):buildVillager({name,kind,robe,accent:0xe2b672,
-      prop:kind==='wolf'?'spear':kind==='stag'?'staff':null,scale:name==='Max'?0.88:1}).group;
+      prop:kind==='stag'?'staff':null,scale:name==='Max'?0.88:1}).group;
     model.position.set(x,0,z);
     root.add(model);
     const entry={name,model,x,z,lines};

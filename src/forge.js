@@ -8,8 +8,8 @@ const ember=new THREE.MeshStandardMaterial({color:0xffad36,emissive:0xff4607,emi
 const steel=new THREE.MeshStandardMaterial({color:0x859aa3,metalness:0.57,roughness:0.31});
 const smokeShape=new THREE.IcosahedronGeometry(1,1);
 const soot=new THREE.MeshBasicMaterial({color:0x9e9593,transparent:true,opacity:0.18,depthWrite:false});
-export function dwarf(x,z,apron=true){
-  const {group}=buildVillager({name:'ELDER',robe:0x7e3828,accent:0xb17c46,apron,prop:apron?'hammer':undefined,build:1.52,scale:0.71});
+export function dwarf(x,z,working=true){
+  const {group}=buildVillager({name:'ELDER',smith:true,robe:0x7e3828,accent:0xb17c46,apron:true,prop:working?'hammer':undefined,build:1.52,scale:0.71});
   group.position.set(x,0,z);
   return group;
 }

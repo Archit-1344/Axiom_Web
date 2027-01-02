@@ -137,6 +137,11 @@ export function poseActor(group, time, delta, distance = 0, hero = false) {
     shoulder.rotation.x = armSwing * travel * move + 0.04 + 0.026 * breath;
     shoulder.rotation.z = (i ? 1 : -1) * (0.015 * breath + 0.02 * move);
     elbow.rotation.x = -0.085 - run * 0.96 - 0.021 * breath - 0.15 * move * (1 + travel);
+    if(elbow.userData.reading){
+      shoulder.rotation.x=-0.37+0.035*breath;
+      shoulder.rotation.z=-0.28;
+      elbow.rotation.x=-1.59;
+    }
     wrist.rotation.x = grip && i === 1 ? -shoulder.rotation.x - elbow.rotation.x : 0.04 * travel * move;
     if (hero) {
       // Short ground contact leaves both feet airborne between running steps.

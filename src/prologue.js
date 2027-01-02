@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildVillager, animateFace } from './characters.js';
 import { poseActor } from './rig.js';
 import { kit, point } from './architecture.js';
-import { buildAbbey, upperY, onStairs, churchFloor } from './abbey.js';
+import { buildAbbey, stair, upperY, onStairs, churchFloor } from './abbey.js';
 import { createErrands, homeNumbers, villageRoutes, schedule, travelTo } from './dailyLife.js';
 import { altarZ, buildCathedral } from './cathedral.js';
 import { buildValley, extent, places } from './valley.js';
@@ -61,7 +61,7 @@ export function createPrologue(scene,climate,onReward) {
   const map=createValleyMap();
   const {quests,offer}=createErrands();
   inspect(151.08,-0.54,'SMITH’S PATTERN',['A folded design bears the mark of the Church.']);
-  inspect(-12,-47.5,'ORPHANAGE STAIR',['Climb south between the handrails for the dormitories, study and common room.']);
+  inspect(stair.x,stair.start-1.5,'ORPHANAGE STAIR',['Climb south between the handrails for the dormitories, study and common room.']);
   const localLight=new THREE.PointLight(0xffc47a,0,12,1.7);
   root.add(localLight);
   let sheltered=false, cottage=-1;
@@ -111,7 +111,7 @@ export function createPrologue(scene,climate,onReward) {
   const patrols=new Map();
   for (const [id,[name,x,z,robe,accent,portrait,build,scale,prop,,line]] of residents.entries()) {
     const target=actor({name:prop==='hammer'?'ELDER':name,robe,accent,portrait,build:prop==='hammer'?1.52:build,scale:prop==='hammer'?0.71:scale,prop,
-      apron:prop==='apron'||prop==='hammer',cap:prop==='apron',hat:prop==='basket'},x,z);
+      smith:prop==='hammer',apron:prop==='apron'||prop==='hammer',cap:prop==='apron',hat:prop==='basket'},x,z);
     target.position.y=height(x,z);
     patrols.set(target,{id,x,z});
     sights.push({name,lines:[line],target});
@@ -233,6 +233,10 @@ export function createPrologue(scene,climate,onReward) {
     const c=camera.position;
     c.y=Math.max(c.y,height(c.x,c.z-origin)+0.55);
     if (cottage>=0) c.y=Math.min(c.y,3.3);
+    if (target.y>upperY && d<1.35) {
+      // Pull above the shoulder at a wall instead of entering the player's head.
+      c.y=Math.min(upperY+6.8,target.y+2.25);
+    }
     if (onStairs(target.x,target.z-origin)) {
       if (d>3.1) ray.at(3.1,c);
       c.y=Math.max(c.y,target.y+1.26);

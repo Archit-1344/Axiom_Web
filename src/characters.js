@@ -1,3 +1,4 @@
+import {styleHead,sisterHabit,smithGear,wolfGear,sleeves,paws,sisterProps} from './costumes.js';
 import {addCaelHair} from './caelHair.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -66,7 +67,7 @@ function addPortrait(group, def, child) {
   group.add(head);
   const skin = head.getObjectByName('Skin');
   faces.set(group, { head, skin, phase: def.robe % 37 });
-  if (elder) {
+  if (elder && !def.smith) {
     const white = new THREE.MeshStandardMaterial({ color: 0xbcb6a4, roughness: 0.87, ...silk });
     for (const side of [-1, 1]) {
       sweep(head, white, [[0, -0.115, 0.198], [side * 0.05, -0.13, 0.19],
@@ -117,18 +118,9 @@ function addPortrait(group, def, child) {
         [side*0.079,0.028,0.182],[side*0.101,0.021,0.162]],[0.004,0.006,0.005,0.001]);
     }
   }
-  if(def.name==='SISTER'){
-    const veil=new THREE.MeshStandardMaterial({...silk,color:0x141828,side:THREE.DoubleSide});
-    const white=new THREE.MeshStandardMaterial({...silk,color:0xfff5de});
-    oval(head,veil,0,0.15,-0.04,0.257,0.222,0.258);
-    mesh(head,loft([[-0.66,0.34,0.135,0,-0.22],[-0.31,0.29,0.156,0,-0.168],
-      [0.19,0.244,0.175,0,-0.095],[0.31,0.18,0.12,0,-0.044]],0.035,64),veil);
-    mesh(head,loft([[0.091,0.229,0.233],[0.17,0.236,0.234],[0.21,0.23,0.223]]),white);
-    for(const s of [-1,1]) sweep(head,white,[[s*0.187,0.157,0.097],[s*0.19,-0.089,0.085],
-      [s*0.12,-0.216,0.126],[0,-0.231,0.128]],[0.046,0.05,0.043,0.022]);
-  }
-  if(def.kind==='wolf'||def.kind==='fox'){
-    const fur=new THREE.MeshStandardMaterial({...silk,color:def.kind==='wolf'?0x726155:0xb55425});
+  if(def.smith || def.name==='SISTER' || def.kind==='wolf')styleHead(head,faces.get(group),def);
+  if(def.kind==='fox'){
+    const fur=new THREE.MeshStandardMaterial({...silk,color:0xb55425});
     for(const s of [-1,1]){
       mesh(head,loft([[0.15,0.115,0.085],[0.32,0.089,0.066,s*0.03],[0.55,0.001,0.001,s*0.1]]),fur,s*0.142,0,-0.055);
       oval(head,fur,s*0.146,-0.078,0.114,0.09,0.12,0.083);
@@ -182,13 +174,16 @@ function equipment(group, def, trim) {
         steel, 0.472, h, 0.15);
     } else {
       mesh(grip, new THREE.TorusGeometry(0.096, 0.013, 10, 32), gold, 0.472, h + 0.067, 0.15);
-      oval(grip, trim, 0.472, h + 0.067, 0.15, 0.047, 0.07, 0.04);
+      if(def.name==='SISTER'){
+        mesh(grip,new THREE.BoxGeometry(0.035,0.329,0.032),gold,0.472,h+0.067,0.15);
+        mesh(grip,new THREE.BoxGeometry(0.314,0.035,0.032),gold,0.472,h+0.067,0.15);
+      }else oval(grip, trim, 0.472, h + 0.067, 0.15, 0.047, 0.07, 0.04);
     }
     batchParts(grip);
   }
   if (def.apron) {
     // A fitted bib, tapered skirt, tool loops and hammered rivets follow the torso rig.
-    const hide=def.prop==='hammer'?leather:trim;
+    const hide=def.smith?leather:trim;
     mesh(group,loft([[0.93,0.349,0.098,0,0.184],[1.27,0.335,0.099,0,0.173],
       [1.51,0.276,0.062,0,0.194],[1.87,0.224,0.049,0,0.21],[2,0.198,0.046,0,0.21]],0.014,64),hide);
     for (const side of [-1,1]) {
@@ -199,9 +194,10 @@ function equipment(group, def, trim) {
     mesh(group,loft([[1.12,0.137,0.037],[1.15,0.17,0.052],[1.31,0.165,0.061]],0.005),hide,0,0,0.254);
   }
   if (def.prop === 'hammer') {
-    mesh(grip,new THREE.CylinderGeometry(0.031,0.045,0.69,16),leather,0.48,1.22,0.16);
-    mesh(grip,new THREE.BoxGeometry(0.18,0.17,0.43),steel,0.48,1.54,0.16);
-    mesh(grip,new THREE.BoxGeometry(0.19,0.18,0.075),gold,0.48,1.54,0.16);
+    mesh(grip,new THREE.CylinderGeometry(0.031,0.045,0.69,16),leather,0.458,1.193,0.09);
+    mesh(grip,new THREE.BoxGeometry(0.205,0.191,0.43),steel,0.458,1.513,0.09);
+    mesh(grip,new THREE.BoxGeometry(0.19,0.18,0.075),gold,0.458,1.513,0.09);
+    mesh(grip,new THREE.TorusGeometry(0.057,0.009,8,20),gold,0.458,1.513,0.306);
     batchParts(grip);
   }
   if (def.prop === 'basket') {
@@ -218,23 +214,23 @@ function equipment(group, def, trim) {
 
 export function buildVillager(def) {
   const nun=def.name==='SISTER';
-  if(nun) def={...def,robe:0x191d2c,accent:0xf8ecd9,portrait:'healer'};
+  const wolf=def.kind==='wolf';
+  if(nun) def={...def,robe:0x24263f,accent:0xfff9ea,portrait:'healer',prop:'staff'};
+  if(wolf) def={...def,robe:0x30313e,accent:0x5d4938};
+  if(def.smith) def={...def,robe:0x987955,accent:0x563624,portrait:'guide'};
   const group = new THREE.Group();
   const child = def.name === 'CHILD';
   const armored = ['GATE GUARD', 'RYUJIN', 'TRAINING MASTER'].includes(def.name);
   const robe = new THREE.MeshStandardMaterial({ ...silk, color: def.robe, roughness: 0.86 });
   const trim = new THREE.MeshStandardMaterial({ ...silk, color: def.accent, roughness: 0.67 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xb97c5b, roughness: 0.68 });
-  const trousers = new THREE.MeshStandardMaterial({ color: def.hero ? 0x342e29 : 0x292933, ...silk });
+  const skin = new THREE.MeshStandardMaterial({ color: wolf?0x74767b:nun?0xe9bb9c:0xb97c5b, roughness: 0.68 });
+  const trousers = new THREE.MeshStandardMaterial({ color: wolf?0x655744:def.hero ? 0x342e29 : 0x292933, ...silk });
   const shirt = def.hero ? new THREE.MeshStandardMaterial({...silk,color:0xe5cda4}) : robe;
   group.name = def.name;
   const head = addPortrait(group, def, child);
-  if(nun){
-    mesh(group,loft([[0.18,0.539,0.44],[0.62,0.46,0.36],[1.27,0.35,0.256],[1.55,0.29,0.205]],0.055,72),robe);
-    mesh(group,loft([[1.93,0.38,0.256],[2.12,0.43,0.237],[2.28,0.155,0.144]],0.012),trim);
-    mesh(group,new THREE.BoxGeometry(0.029,0.255,0.035),gold,0,1.856,0.265);
-    mesh(group,new THREE.BoxGeometry(0.16,0.03,0.035),gold,0,1.898,0.265);
-  }
+  if(nun)sisterHabit(group);
+  if(wolf)wolfGear(group);
+  if(def.smith)smithGear(group);
   if(def.hero){
     mesh(group,loft([[2.015,0.475,0.264],[2.11,0.44,0.25],[2.205,0.299,0.215],[2.265,0.193,0.164]],0.036,96),trim);
     // Linen inset, crossed ties and the leather bandolier follow the torso bones.
@@ -268,7 +264,7 @@ export function buildVillager(def) {
   mesh(group, loft([[2.18, 0.097, 0.09], [2.33, 0.081, 0.076], [2.41, 0.072, 0.07]]), skin);
   mesh(group, loft([[2.11, 0.218, 0.178], [2.19, 0.182, 0.159], [2.315, 0.14, 0.136],
     [2.32, 0.108, 0.1]]), trim);
-  if(!def.hero && !nun) for (const side of [-1, 1]) {
+  if(!def.hero && !nun && !wolf && !def.smith) for (const side of [-1, 1]) {
     sweep(group, trim, [[side * 0.105, 2.3, 0.093], [side * 0.15, 2.16, 0.16], [0, 1.97, 0.218],
       [-side * 0.142, 1.78, 0.172], [-side * 0.211, 1.53, 0.105]], [0.029, 0.036, 0.035, 0.032, 0.02]);
   }
@@ -287,15 +283,20 @@ export function buildVillager(def) {
     arm.rotation.z = s * 0.17;
     group.add(arm);
     arms.push(arm);
-    mesh(arm, loft([[-0.84, 0.095, 0.108, 0, 0.076], [-0.77, 0.117, 0.118, 0, 0.065],
+    if(def.smith || wolf)sleeves(arm,def,skin);
+    else mesh(arm, loft([[-0.84, 0.095, 0.108, 0, 0.076], [-0.77, 0.117, 0.118, 0, 0.065],
       [-0.56, 0.143, 0.146, 0, 0.022], [-0.47, 0.137, 0.164], [-0.398, 0.148, 0.15],
       [-0.21, 0.13, 0.14], [-0.02, 0.146, 0.152], [0.07, 0.106, 0.122], [0.116, 0, 0]], 0.05), shirt);
     if(def.hero){
       mesh(arm,loft([[-0.846,0.117,0.123,0,0.073],[-0.64,0.15,0.159,0,0.04]]),leather);
       oval(arm,leather,0,0.014,0,0.168,0.134,0.173);
     }
-    mesh(arm, loft([[-0.862, 0.106, 0.119], [-0.778, 0.13, 0.137]]), trim, 0, 0, 0.071);
-    hand(arm, skin, s);
+    if(nun)sleeves(arm,def,skin);
+    else if(!wolf && !def.smith)mesh(arm, loft([[-0.862, 0.106, 0.119], [-0.778, 0.13, 0.137]]), trim, 0, 0, 0.071);
+    if(def.smith && s===1){
+      oval(arm,leather,0,-0.941,0.082,0.087,0.116,0.104);
+      for(let i=0;i<4;i++)oval(arm,skin,-0.062,-0.89-i*0.036,0.105,0.044,0.023,0.069);
+    }else hand(arm, skin, s);
     if (armored) {
       for (let j = 0; j < 4; j++) {
         const y = 0.095 - j * 0.092;
@@ -313,9 +314,9 @@ export function buildVillager(def) {
     legs.push(leg);
     mesh(leg, loft([[-1.26, 0.071, 0.09], [-1.1, 0.083, 0.097], [-0.87, 0.106, 0.115],
       [-0.68, 0.12, 0.134], [-0.45, 0.145, 0.151], [0, 0.153, 0.17]], 0.045), trousers);
-    if(!def.hero && !nun) mesh(leg, loft([[-0.774, 0.159, 0.194], [-0.66, 0.168, 0.19], [-0.29, 0.176, 0.214],
+    if(!def.hero && !nun && !wolf && !def.smith) mesh(leg, loft([[-0.774, 0.159, 0.194], [-0.66, 0.168, 0.19], [-0.29, 0.176, 0.214],
       [-0.048, 0.168, 0.217], [0.04, 0.141, 0.179]], 0.06, 56), robe);
-    if(!def.hero && !nun) mesh(leg, loft([[-0.797, 0.17, 0.206], [-0.74, 0.173, 0.21]], 0.06, 56), trim);
+    if(!def.hero && !nun && !wolf && !def.smith) mesh(leg, loft([[-0.797, 0.17, 0.206], [-0.74, 0.173, 0.21]], 0.06, 56), trim);
     mesh(leg, loft([[-1.3, 0.088, 0.101], [-1.13, 0.085, 0.106], [-0.94, 0.112, 0.125],
       [-0.924, 0.118, 0.13]]), leather);
     if(def.hero){
@@ -325,12 +326,15 @@ export function buildVillager(def) {
           .rotation.set(Math.PI/2,turn*0.49,0);
       }
     }
-    oval(leg, leather, 0, -1.28, 0.066, 0.106, 0.089, 0.193);
-    oval(leg, steel, 0, -1.337, 0.068, 0.111, 0.032, 0.204);
+    if(wolf)paws(leg);
+    else oval(leg, leather, 0, -1.28, 0.066, 0.106, 0.089, 0.193);
+    if(def.smith)oval(leg,steel,0,-1.283,0.165,0.112,0.089,0.122);
+    if(!wolf)oval(leg, steel, 0, -1.337, 0.068, 0.111, 0.032, 0.204);
     batchParts(leg);
   }
   batchParts(group);
   bindActor(group, { head, arms, legs, grip });
+  if(nun)sisterProps(group);
   const scale = def.scale ?? 1;
   group.scale.set(scale*(def.build ?? 1),scale,scale);
   group.rotation.y = def.facing ?? 0;

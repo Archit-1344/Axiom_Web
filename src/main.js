@@ -136,7 +136,7 @@ introScreen.innerHTML = `
     At the altar, choose your first village. Visit its dwarf smith for your first sword. Press K for character, skills and roads.
   </div>
   <div id="introControls">
-    WASD — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; RIGHT-CLICK DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
+    ARROWS — MOVE &nbsp;·&nbsp; SHIFT — WALK &nbsp;·&nbsp; WASD / RIGHT DRAG — CAMERA &nbsp;·&nbsp; E — INTERACT<br>
     M — MAP &nbsp;·&nbsp; J — JOURNAL &nbsp;·&nbsp; I — PACK &nbsp;·&nbsp; F — STRIKE &nbsp;·&nbsp; Q — GUARD &nbsp;·&nbsp; SPACE — DODGE
   </div>
   <div id="introPrompt">PRESS ENTER TO BEGIN</div>
@@ -964,6 +964,7 @@ document.getElementById('loading').classList.add('hidden');
 const keys = {};
 
 window.addEventListener('keydown', (event) => {
+  if(event.code.startsWith('Arrow')) event.preventDefault();
   keys[event.code] = true;
 });
 
@@ -5235,7 +5236,7 @@ window.addEventListener('keydown', event => {
     event.stopImmediatePropagation();
     return;
   }
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
+  if (['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)) return;
   event.stopImmediatePropagation();
   if (event.repeat) return;
   if (event.code==='KeyT' && !dialogueOpen && !prologue.mapOpen) lighting.climate.wait();
@@ -5305,6 +5306,12 @@ function animate() {
     player.position,prologue?.sheltered ?? indoors,summitActive,gameStarted);
   if(!prologue)updateSkills(delta);
   const startX = player.position.x, startZ = player.position.z;
+  const hasControl=gameStarted && !playerRecovering && !reading && !dialogueOpen && !cameraHook;
+  if(hasControl){
+    cameraYaw += (Number(!!keys.KeyA)-Number(!!keys.KeyD))*delta*2.2;
+    const tilt=Number(!!keys.KeyS)-Number(!!keys.KeyW);
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+tilt*delta,-0.2,0.55);
+  }
 
   const forward = new THREE.Vector3(
     -Math.sin(cameraYaw),
@@ -5320,11 +5327,11 @@ function animate() {
 
   const moveDirection = new THREE.Vector3();
 
-  if (gameStarted && !playerRecovering && !reading && !dialogueOpen) {
-    if (keys['KeyW']) moveDirection.add(forward);
-    if (keys['KeyS']) moveDirection.sub(forward);
-    if (keys['KeyD']) moveDirection.add(right);
-    if (keys['KeyA']) moveDirection.sub(right);
+  if (hasControl) {
+    if (keys.ArrowUp) moveDirection.add(forward);
+    if (keys.ArrowDown) moveDirection.sub(forward);
+    if (keys.ArrowRight) moveDirection.add(right);
+    if (keys.ArrowLeft) moveDirection.sub(right);
   }
 
   isMoving = moveDirection.lengthSq() > 0;

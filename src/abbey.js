@@ -18,12 +18,16 @@ triangle.lineTo(0,1);
 triangle.closePath();
 const pediment=new THREE.ExtrudeGeometry(triangle,{depth:0.32,bevelEnabled:false});
 
+export const stair={x:-12,start:-46,end:-34,width:4,count:32};
+const run=stair.end-stair.start;
+const tread=run/stair.count;
+const rise=upperY/stair.count;
 // The rear stair rises south to a landing in the upper common room.
 export function onStairs(x,z) {
-  return x>-14 && x<-10 && z>=-46 && z<=-34;
+  return Math.abs(x-stair.x)<stair.width/2 && z>=stair.start && z<=stair.end;
 }
 export function churchFloor(x,z,y) {
-  if (onStairs(x,z)) return (z+46)*upperY/12;
+  if (onStairs(x,z)) return Math.min(upperY,Math.floor((z-stair.start)/tread+1)*rise);
   if (y>upperY-0.55) return upperY;
   if (z>=-14 && z<=-7 && Math.abs(x)<5.8) return -(z+14)*1.6/7;
   return 0;
@@ -213,17 +217,26 @@ export function buildAbbey(root,k,block,upperBlock,inspect) {
   for (const [x,z,w,d] of [[0,-26.5,64,15],[-23,-39,18,10],[11,-39,42,10]]) {
     r.box(oak,x,-0.18,z,w,0.36,d);
   }
-  for (let i=0;i<32;i++) {
-    const y=upperY*(i+1)/32;
-    k.cube(cedar,-12,y-0.15,-46+(i+0.5)*0.375,4,0.3,0.38);
+  for(let i=0;i<stair.count;i++){
+    const z=stair.start+i*tread, y=(i+1)*rise;
+    k.cube(cedar,stair.x,y-rise/2,z+tread/2,stair.width,rise,tread);
+    k.cube(brass,stair.x,y-0.025,z,stair.width,0.05,0.04);
   }
-  for (const x of [-14,-10]) {
-    block(x,-40,0.19,12,1.4);
+  for(const side of [-1,1]){
+    const x=stair.x+side*stair.width/2;
+    block(x,stair.start+run/2,0.19,run,1.4);
     upperBlock(x,-39,0.19,10,1.4);
-    k.beam(cedar,point(x,1,-46),point(x,9,-34),0.105);
-    for (let i=0;i<13;i++) k.pole(cedar,x,0.52+i*2/3,-46+i,0.063,1.07);
+    const foot=point(x,0,stair.start),summit=point(x,upperY,stair.end);
+    k.beam(cedar,foot,summit,0.17);
+    k.beam(oak,foot.clone().setY(1.2),summit.clone().setY(upperY+1.2),0.09);
+    for(let i=0;i<=stair.count;i+=2){
+      k.pole(cedar,x,i*rise+0.6,stair.start+i*tread,0.064,1.2);
+    }
+    // Guard the landing along the exposed sides of the cutout.
+    k.cube(oak,x+side*0.12,upperY+0.57,-39,0.17,1.14,10);
+    k.cube(brass,x+side*0.12,upperY+1.15,-39,0.21,0.06,10);
   }
-  block(-12,-33.76,4,0.21,7.9);
+  block(stair.x,stair.end+0.24,stair.width,0.21,7.9);
   for (const s of [-1,1]) {
     wall(r,s*32,-31.5,0.57,25,7.5);
     wall(r,s*17,-31.5,0.39,7.3,7.5);
